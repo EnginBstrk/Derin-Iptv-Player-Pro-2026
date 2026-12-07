@@ -3,23 +3,45 @@ name: Build Derin IPTV Player Pro 2026 APK
 on:
   push:
     branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up JDK 17
+      - name: Depoyu Cek
+        uses: actions/checkout@v4
+
+      - name: XML Namespace Onar
+        run: |
+          python3 -c '
+          import glob
+          correct_ns = "xmlns:android=\"http://" + "schemas.android.com" + "/apk/res/android\""
+          for path in glob.glob("app/src/main/**/*.xml", recursive=True):
+              with open(path, "r", encoding="utf-8") as f:
+                  text = f.read()
+              text = text.replace("xmlns:android=\"http://android.com\"", correct_ns)
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(text)
+          '
+
+      - name: Java 17 Kurulumu
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
-      - name: Make gradlew executable
-        run: chmod +x gradlew
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
-      - name: Upload Mi Stick APK
+
+      - name: Gradle Kurulumu ve APK Derleme
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: APK Olustur
+        run: gradle assembleDebug
+
+      - name: APK Dosyasini Yayinla
         uses: actions/upload-artifact@v4
+        
         with:
           name: Derin-IPTV-Player-Pro-2026-MiStick
           path: app/build/outputs/apk/debug/app-debug.apk
