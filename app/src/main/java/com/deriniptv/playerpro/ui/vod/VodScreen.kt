@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -35,6 +36,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.deriniptv.playerpro.data.repository.CategoryItem
+import com.deriniptv.playerpro.data.repository.EpisodeItem
+import com.deriniptv.playerpro.data.repository.XtreamRepository
+import kotlinx.coroutines.launch
 
 data class VodItem(
     val id: Int = 0,
@@ -64,10 +68,16 @@ fun VodScreen(
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    val scope = rememberCoroutineScope()
 
     var selectedCategoryId by remember { mutableStateOf("ALL") }
     var searchQuery by remember { mutableStateOf("") }
-    var playingItem by remember { mutableStateOf<VodItem?>(null) }
+    var playingUrl by remember { mutableStateOf<String?>(null) }
+
+    // Dizi Bölüm Seçim Ekranı Durumları
+    var selectedSeriesForEpisodes by remember { mutableStateOf<VodItem?>(null) }
+    var episodes by remember { mutableStateOf<List<EpisodeItem>>(emptyList()) }
+    var isLoadingEpisodes by remember { mutableStateOf(false) }
 
     val filteredItems = remember(items, selectedCategoryId, searchQuery) {
         items.filter { item ->
@@ -81,39 +91,59 @@ fun VodScreen(
         ExoPlayer.Builder(context).build().apply { playWhenReady = true }
     }
 
-    LaunchedEffect(playingItem) {
-        playingItem?.let { item ->
-            val baseUrl = serverUrl.trimEnd('/')
-            val typePath = if (item.isSeries) "series" else "movie"
-            val streamUrl = "$baseUrl/$typePath/$username/$password/${item.id}.${item.extension}"
-            exoPlayer.setMediaItem(MediaItem.fromUri(streamUrl))
+    LaunchedEffect(playingUrl) {
+        playingUrl?.let { url ->
+            exoPlayer.setMediaItem(MediaItem.fromUri(url))
             exoPlayer.prepare()
             exoPlayer.playWhenReady = true
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose { exoPlayer.release() }
-    }
+    fun openVodOrSeries(item: VodItem) {
+        var cleanUrl = serverUrl.trim()
+        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+        val baseUrl = cleanUrl.trimEnd('/')
 
-    BackHandler {
-        if (playingItem != null) {
-            exoPlayer.stop()
-            playingItem = null
+        if (!item.isSeries) {
+            // Film doğrudan oynatılır
+            playingUrl = "$baseUrl/movie/$username/$password/${item.id}.${item.extension}"
         } else {
-            onBack()
+            // Dizi ise önce Sezon/Bölüm listesi çekilir
+            selectedSeriesForEpisodes = item
+            isLoadingEpisodes = true
+            scope.launch {
+                val repo = XtreamRepository("$baseUrl/")
+                repo.fetchSeriesEpisodes(username.trim(), password.trim(), item.id)
+                    .onSuccess { episodes = it }
+                    .onFailure { episodes = emptyList() }
+                isLoadingEpisodes = false
+            }
         }
     }
 
+    DisposableEffect(Unit) { onDispose { exoPlayer.release() } }
+
+    BackHandler {
+        when {
+            playingUrl != null -> {
+                exoPlayer.stop()
+                playingUrl = null
+            }
+            selectedSeriesForEpisodes != null -> {
+                selectedSeriesForEpisodes = null
+                episodes = emptyList()
+            }
+            else -> onBack()
+        }
+    }
     Box(modifier = Modifier.fillMaxSize().background(BgDarkBlue)) {
-        if (playingItem != null) {
+        if (playingUrl != null) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = true } },
                 modifier = Modifier.fillMaxSize()
             )
         } else {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-                // Üst Başlık, Geri Butonu ve Arama Çubuğu
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -149,7 +179,6 @@ fun VodScreen(
                     )
                 }
 
-                // SOL TARAFTA KATEGORİLER, SAĞ TARAFTA FİLM / DİZİ KARTLARI
                 Row(modifier = Modifier.fillMaxSize()) {
                     if (categories.isNotEmpty()) {
                         LazyColumn(
@@ -174,24 +203,13 @@ fun VodScreen(
                                             },
                                             RoundedCornerShape(8.dp)
                                         )
-                                        .border(
-                                            width = if (isFocused) 1.5.dp else 0.dp,
-                                            color = if (isFocused) AquaAccent else Color.Transparent,
-                                            shape = RoundedCornerShape(8.dp)
-                                        )
+                                        .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
                                         .onFocusChanged { isFocused = it.isFocused }
                                         .focusable()
                                         .clickable { selectedCategoryId = cat.id }
                                         .padding(horizontal = 10.dp, vertical = 10.dp)
                                 ) {
-                                    Text(
-                                        text = cat.name,
-                                        color = if (isSelected || isFocused) Color.White else TextSecondary,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Text(cat.name, color = if (isSelected || isFocused) Color.White else TextSecondary, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -212,35 +230,154 @@ fun VodScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(CardDarkBlue, RoundedCornerShape(10.dp))
-                                    .border(
-                                        width = if (isFocused) 2.dp else 1.dp,
-                                        color = if (isFocused) AquaAccent else Color(0xFF1E293B),
-                                        shape = RoundedCornerShape(10.dp)
-                                    )
+                                    .border(if (isFocused) 2.dp else 1.dp, if (isFocused) AquaAccent else Color(0xFF1E293B), RoundedCornerShape(10.dp))
                                     .onFocusChanged { isFocused = it.isFocused }
                                     .focusable()
-                                    .clickable { playingItem = item }
+                                    .clickable { openVodOrSeries(item) }
                                     .padding(6.dp)
                             ) {
                                 AsyncImage(
                                     model = item.posterUrl,
                                     contentDescription = item.title,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(145.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFF090D16))
+                                    modifier = Modifier.fillMaxWidth().height(145.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF090D16))
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = item.title,
-                                    color = Color.White,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Text(item.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // DİZİ SEZON VE BÖLÜM SEÇİM PENCERESİ
+        if (selectedSeriesForEpisodes != null && playingUrl == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xD9000000))
+                    .clickable { selectedSeriesForEpisodes = null },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth(if (isPortrait) 0.92f else 0.6f)
+                        .fillMaxHeight(0.84f)
+                        .background(CardDarkBlue, RoundedCornerShape(16.dp))
+                        .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
+                        .clickable(enabled = false) {}
+                        .padding(16.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = selectedSeriesForEpisodes?.title ?: "Bölümler",
+                            color = AquaAccent,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Box(
+                            modifier = Modifier
+                                .background(SidebarDarkBlue, RoundedCornerShape(6.dp))
+                                .clickable { selectedSeriesForEpisodes = null }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text("✕ Kapat", color = Color.White, fontSize = 13.sp)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    when {
+                        isLoadingEpisodes -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AquaAccent)
+                        }
+                        episodes.isEmpty() -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Bu dizi için bölüm bulunamadı.", color = TextSecondary, fontSize = 14.sp)
+                        }
+                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(episodes) { ep ->
+                                var isFocused by remember { mutableStateOf(false) }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(if (isFocused) Color(0xFF1E3A8A) else SidebarDarkBlue, RoundedCornerShape(8.dp))
+                                        .border(if (isFocused) 1.dp else 0.dp, AquaAccent, RoundedCornerShape(8.dp))
+                                        .onFocusChanged { isFocused = it.isFocused }
+                                        .focusable()
+                                        .clickable {
+
+        // DİZİ SEZON VE BÖLÜM SEÇİM PENCERESİ
+        if (selectedSeriesForEpisodes != null && playingUrl == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xD9000000))
+                    .clickable { selectedSeriesForEpisodes = null },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth(if (isPortrait) 0.92f else 0.6f)
+                        .fillMaxHeight(0.84f)
+                        .background(CardDarkBlue, RoundedCornerShape(16.dp))
+                        .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
+                        .clickable(enabled = false) {}
+                        .padding(16.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = selectedSeriesForEpisodes?.title ?: "Bölümler",
+                            color = AquaAccent,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Box(
+                            modifier = Modifier
+                                .background(SidebarDarkBlue, RoundedCornerShape(6.dp))
+                                .clickable { selectedSeriesForEpisodes = null }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text("✕ Kapat", color = Color.White, fontSize = 13.sp)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    when {
+                        isLoadingEpisodes -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AquaAccent)
+                        }
+                        episodes.isEmpty() -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Bu dizi için bölüm bulunamadı.", color = TextSecondary, fontSize = 14.sp)
+                        }
+                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(episodes) { ep ->
+                                var isFocused by remember { mutableStateOf(false) }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(if (isFocused) Color(0xFF1E3A8A) else SidebarDarkBlue, RoundedCornerShape(8.dp))
+                                        .border(if (isFocused) 1.dp else 0.dp, AquaAccent, RoundedCornerShape(8.dp))
+                                        .onFocusChanged { isFocused = it.isFocused }
+                                        .focusable()
+                                        .clickable {
+                                            var cleanUrl = serverUrl.trim()
+                                            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+                                            val baseUrl = cleanUrl.trimEnd('/')
+                                            playingUrl = "$baseUrl/series/$username/$password/${ep.id}.${ep.extension}"
+                                        }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("${ep.season}. Sezon • ${ep.episodeNum}. Bölüm", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(ep.title, color = Color.White, fontSize = 14.sp)
+                                    }
+                                    Text("▶ İzle", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
