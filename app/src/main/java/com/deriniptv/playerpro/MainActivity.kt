@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.deriniptv.playerpro.data.repository.CategoryItem
 import com.deriniptv.playerpro.data.repository.XtreamRepository
 import com.deriniptv.playerpro.ui.home.HomeScreen
 import com.deriniptv.playerpro.ui.livetv.ChannelItem
@@ -42,6 +43,10 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(if (serverUrl.isNotEmpty() && username.isNotEmpty()) "HOME" else "LOGIN")
             }
 
+            var liveCategories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
+            var vodCategories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
+            var seriesCategories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
+
             var liveChannels by remember { mutableStateOf<List<ChannelItem>>(emptyList()) }
             var movies by remember { mutableStateOf<List<VodItem>>(emptyList()) }
             var series by remember { mutableStateOf<List<VodItem>>(emptyList()) }
@@ -52,7 +57,6 @@ class MainActivity : ComponentActivity() {
                 if (serverUrl.isNotBlank() && username.isNotBlank()) {
                     isLoading = true
                     try {
-                        // URL formatını Retrofit çökmesine karşı güvenli hale getir
                         var cleanUrl = serverUrl.trim()
                         if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
                             cleanUrl = "http://$cleanUrl"
@@ -62,19 +66,22 @@ class MainActivity : ComponentActivity() {
                         }
 
                         val repo = XtreamRepository(cleanUrl)
+                        val u = username.trim()
+                        val p = password.trim()
 
-                        // RAM taşmasını (OOM) önlemek için içerikleri sırayla IO thread'de çek
+                        loadingStatus = "Kategoriler yükleniyor..."
+                        withContext(Dispatchers.IO) { repo.fetchLiveCategories(u, p) }.onSuccess { liveCategories = it }
+                        withContext(Dispatchers.IO) { repo.fetchVodCategories(u, p) }.onSuccess { vodCategories = it }
+                        withContext(Dispatchers.IO) { repo.fetchSeriesCategories(u, p) }.onSuccess { seriesCategories = it }
+
                         loadingStatus = "Canlı TV kanalları yükleniyor..."
-                        val liveRes = withContext(Dispatchers.IO) { repo.fetchLiveChannels(username.trim(), password.trim()) }
-                        liveRes.onSuccess { liveChannels = it }
+                        withContext(Dispatchers.IO) { repo.fetchLiveChannels(u, p) }.onSuccess { liveChannels = it }
 
                         loadingStatus = "Filmler yükleniyor..."
-                        val movieRes = withContext(Dispatchers.IO) { repo.fetchMovies(username.trim(), password.trim()) }
-                        movieRes.onSuccess { movies = it }
+                        withContext(Dispatchers.IO) { repo.fetchMovies(u, p) }.onSuccess { movies = it }
 
                         loadingStatus = "Diziler yükleniyor..."
-                        val seriesRes = withContext(Dispatchers.IO) { repo.fetchSeries(username.trim(), password.trim()) }
-                        seriesRes.onSuccess { series = it }
+                        withContext(Dispatchers.IO) { repo.fetchSeries(u, p) }.onSuccess { series = it }
 
                     } catch (e: Exception) {
                         e.printStackTrace()
@@ -117,6 +124,7 @@ class MainActivity : ComponentActivity() {
                         username = username,
                         password = password,
                         channels = liveChannels,
+                        categories = liveCategories,
                         onBack = { currentScreen = "HOME" }
                     )
                     "MOVIES" -> VodScreen(
@@ -125,6 +133,7 @@ class MainActivity : ComponentActivity() {
                         username = username,
                         password = password,
                         items = movies,
+                        categories = vodCategories,
                         onBack = { currentScreen = "HOME" }
                     )
                     "SERIES" -> VodScreen(
@@ -133,6 +142,7 @@ class MainActivity : ComponentActivity() {
                         username = username,
                         password = password,
                         items = series,
+                        categories = seriesCategories,
                         onBack = { currentScreen = "HOME" }
                     )
                     "SEARCH" -> VodScreen(
@@ -141,6 +151,7 @@ class MainActivity : ComponentActivity() {
                         username = username,
                         password = password,
                         items = movies + series,
+                        categories = emptyList(),
                         onBack = { currentScreen = "HOME" }
                     )
                     "SETTINGS" -> {
@@ -154,4 +165,3 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-}
