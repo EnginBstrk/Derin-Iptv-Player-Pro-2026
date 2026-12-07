@@ -3,40 +3,93 @@ package com.deriniptv.playerpro.data.repository
 import com.deriniptv.playerpro.data.api.XtreamApi
 import com.deriniptv.playerpro.ui.livetv.ChannelItem
 import com.deriniptv.playerpro.ui.vod.VodItem
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
+import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
 
 class XtreamRepository(baseUrl: String) {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            val request = chain.request().newBuilder()
+                .header("User-Agent", "IPTVSmartersPro")
+                .header("Accept", "*/*")
+                .build()
+            chain.proceed(request)
+        }
         .build()
 
     private val api: XtreamApi = Retrofit.Builder()
         .baseUrl(if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/")
         .client(client)
-        .addConverterFactory(GsonConverterFactory.create())
         .build()
         .create(XtreamApi::class.java)
+
+    private fun JsonReader.nextStringSafe(): String {
+        return when (peek()) {
+            JsonToken.NULL -> { nextNull(); "" }
+            JsonToken.NUMBER -> nextString()
+            JsonToken.BOOLEAN -> nextBoolean().toString()
+            JsonToken.STRING -> nextString()
+            else -> { skipValue(); "" }
+        }
+    }
+
+    private fun JsonReader.nextIntSafe(default: Int): Int {
+        return when (peek()) {
+            JsonToken.NULL -> { nextNull(); default }
+            JsonToken.NUMBER -> try { nextInt() } catch (e: Exception) { nextDouble().toInt() }
+            JsonToken.STRING -> nextString().trim().toDoubleOrNull()?.toInt() ?: default
+            else -> { skipValue(); default }
+        }
+    }
 
     suspend fun fetchLiveChannels(username: String, password: String): Result<List<ChannelItem>> =
         withContext(Dispatchers.IO) {
             try {
-                val rawList = api.getLiveStreams(username, password)
-                val mapped = rawList.mapIndexed { index, item ->
-                    val id = (item["stream_id"] as? Double)?.toInt() ?: (index + 1)
-                    val num = (item["num"] as? Double)?.toInt() ?: (index + 1)
-                    val name = item["name"]?.toString() ?: "Kanal ${index + 1}"
-                    val logo = item["stream_icon"]?.toString() ?: ""
-                    ChannelItem(streamId = id, number = num, name = name, logoUrl = logo)
+                val body = api.getLiveStreams(username, password)
+                val list = ArrayList<ChannelItem>(2000)
+                body.byteStream().use { stream ->
+                    val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
+                    reader.isLenient = true
+                    if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                        reader.beginArray()
+                        var index = 1
+                        while (reader.hasNext()) {
+                            var id = index
+                            var num = index
+                            var name = ""
+                            var logo = ""
+                            var catId = ""
+                            reader.beginObject()
+                            while (reader.hasNext()) {
+                                when (reader.nextName()) {
+                                    "stream_id" -> id = reader.nextIntSafe(index)
+                                    "num" -> num = reader.nextIntSafe(index)
+                                    "name" -> name = reader.nextStringSafe()
+                                    "stream_icon" -> logo = reader.nextStringSafe()
+                                    "category_id" -> catId = reader.nextStringSafe()
+                                    else -> reader.skipValue()
+                                }
+                            }
+                            reader.endObject()
+                            if (name.isBlank()) name = "Kanal $index"
+                            list.add(ChannelItem(streamId = id, number = num, name = name, logoUrl = logo, categoryId = catId))
+                            index++
+                        }
+                        reader.endArray()
+                    }
                 }
-                Result.success(mapped)
+                Result.success(list)
             } catch (e: Exception) {
+                e.printStackTrace()
                 Result.failure(e)
             }
         }
@@ -44,16 +97,40 @@ class XtreamRepository(baseUrl: String) {
     suspend fun fetchMovies(username: String, password: String): Result<List<VodItem>> =
         withContext(Dispatchers.IO) {
             try {
-                val rawList = api.getVodStreams(username, password)
-                val mapped = rawList.mapIndexed { index, item ->
-                    val id = (item["stream_id"] as? Double)?.toInt() ?: (index + 1)
-                    val name = item["name"]?.toString() ?: "Film ${index + 1}"
-                    val poster = item["stream_icon"]?.toString() ?: ""
-                    val ext = item["container_extension"]?.toString() ?: "mp4"
-                    VodItem(id = id, title = name, posterUrl = poster, extension = ext, isSeries = false)
+                val body = api.getVodStreams(username, password)
+                val list = ArrayList<VodItem>(2000)
+                body.byteStream().use { stream ->
+                    val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
+                    reader.isLenient = true
+                    if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                        reader.beginArray()
+                        var index = 1
+                        while (reader.hasNext()) {
+                            var id = index
+                            var name = ""
+                            var poster = ""
+                            var ext = "mp4"
+                            reader.beginObject()
+                            while (reader.hasNext()) {
+                                when (reader.nextName()) {
+                                    "stream_id" -> id = reader.nextIntSafe(index)
+                                    "name" -> name = reader.nextStringSafe()
+                                    "stream_icon" -> poster = reader.nextStringSafe()
+                                    "container_extension" -> ext = reader.nextStringSafe().ifBlank { "mp4" }
+                                    else -> reader.skipValue()
+                                }
+                            }
+                            reader.endObject()
+                            if (name.isBlank()) name = "Film $index"
+                            list.add(VodItem(id = id, title = name, posterUrl = poster, extension = ext, isSeries = false))
+                            index++
+                        }
+                        reader.endArray()
+                    }
                 }
-                Result.success(mapped)
+                Result.success(list)
             } catch (e: Exception) {
+                e.printStackTrace()
                 Result.failure(e)
             }
         }
@@ -61,15 +138,38 @@ class XtreamRepository(baseUrl: String) {
     suspend fun fetchSeries(username: String, password: String): Result<List<VodItem>> =
         withContext(Dispatchers.IO) {
             try {
-                val rawList = api.getSeries(username, password)
-                val mapped = rawList.mapIndexed { index, item ->
-                    val id = (item["series_id"] as? Double)?.toInt() ?: (index + 1)
-                    val name = item["name"]?.toString() ?: "Dizi ${index + 1}"
-                    val poster = item["cover"]?.toString() ?: ""
-                    VodItem(id = id, title = name, posterUrl = poster, isSeries = true)
+                val body = api.getSeries(username, password)
+                val list = ArrayList<VodItem>(1000)
+                body.byteStream().use { stream ->
+                    val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
+                    reader.isLenient = true
+                    if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                        reader.beginArray()
+                        var index = 1
+                        while (reader.hasNext()) {
+                            var id = index
+                            var name = ""
+                            var poster = ""
+                            reader.beginObject()
+                            while (reader.hasNext()) {
+                                when (reader.nextName()) {
+                                    "series_id" -> id = reader.nextIntSafe(index)
+                                    "name" -> name = reader.nextStringSafe()
+                                    "cover" -> poster = reader.nextStringSafe()
+                                    else -> reader.skipValue()
+                                }
+                            }
+                            reader.endObject()
+                            if (name.isBlank()) name = "Dizi $index"
+                            list.add(VodItem(id = id, title = name, posterUrl = poster, isSeries = true))
+                            index++
+                        }
+                        reader.endArray()
+                    }
                 }
-                Result.success(mapped)
+                Result.success(list)
             } catch (e: Exception) {
+                e.printStackTrace()
                 Result.failure(e)
             }
         }
