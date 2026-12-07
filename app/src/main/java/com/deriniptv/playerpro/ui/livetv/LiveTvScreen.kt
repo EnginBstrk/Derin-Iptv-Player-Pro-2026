@@ -422,7 +422,7 @@ fun LiveTvScreen(
             }
         }
 
-        if (showRightDrawer) {
+                if (showRightDrawer) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -456,8 +456,6 @@ fun LiveTvScreen(
                                 showRightDrawer = false
                             }
                         }
-                    }
-                         }
                     }
                 )
             }
