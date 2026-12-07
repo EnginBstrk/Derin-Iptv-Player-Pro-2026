@@ -53,4 +53,13 @@ interface XtreamApi {
         @Query("password") pass: String,
         @Query("action") action: String = "get_series"
     ): ResponseBody
+
+    @Streaming
+    @GET("player_api.php")
+    suspend fun getSimpleEpg(
+        @Query("username") user: String,
+        @Query("password") pass: String,
+        @Query("stream_id") streamId: Int,
+        @Query("action") action: String = "get_simple_data_table"
+    ): ResponseBody
 }
