@@ -21,7 +21,9 @@ jobs:
           distribution: 'temurin'
 
       - name: gradlew için çalıştırma izni ver
+        working-directory: ./android
         run: chmod +x gradlew
 
       - name: Projeyi derle (Build)
-        run: ./gradlew build
+        working-directory: ./android
+        run: ./gradlew assembleDebug
