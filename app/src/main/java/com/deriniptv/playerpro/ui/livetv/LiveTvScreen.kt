@@ -29,6 +29,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.deriniptv.playerpro.data.repository.CategoryItem
 import com.deriniptv.playerpro.ui.components.DrawerMenuItem
 import com.deriniptv.playerpro.ui.components.PlayerRightDrawer
 
@@ -44,12 +45,14 @@ data class ChannelItem(
 
 private val BgDarkBlue = Color(0xFF0A1120)
 private val CardDarkBlue = Color(0xFF131E36)
+private val SidebarDarkBlue = Color(0xFF0F172A)
 private val AquaAccent = Color(0xFF00D2FF)
 private val TextSecondary = Color(0xFF94A3B8)
 
 @Composable
 fun LiveTvScreen(
     channels: List<ChannelItem>,
+    categories: List<CategoryItem> = emptyList(),
     serverUrl: String = "",
     username: String = "",
     password: String = "",
@@ -58,6 +61,12 @@ fun LiveTvScreen(
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+
+    var selectedCategoryId by remember { mutableStateOf("ALL") }
+    val filteredChannels = remember(channels, selectedCategoryId) {
+        if (selectedCategoryId == "ALL") channels
+        else channels.filter { it.categoryId == selectedCategoryId }
+    }
 
     var selectedChannel by remember { mutableStateOf(channels.firstOrNull()) }
     var isFullscreen by remember { mutableStateOf(false) }
@@ -134,11 +143,12 @@ fun LiveTvScreen(
                 modifier = Modifier.fillMaxSize()
             )
         } else if (isPortrait) {
-            Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+            // TELEFON DİKEY MOD: Üstte Oynatıcı, Altta Sol Kategoriler + Sağ Kanallar
+            Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(220.dp)
+                        .height(210.dp)
                         .background(Color.Black, RoundedCornerShape(12.dp))
                         .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
                 ) {
@@ -147,43 +157,112 @@ fun LiveTvScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = selectedChannel?.name ?: "Kanal Seçin",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
                 Spacer(modifier = Modifier.height(8.dp))
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(channels) { channel ->
-                        val isSelected = selectedChannel == channel
-                        Row(
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (categories.isNotEmpty()) {
+                        LazyColumn(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .background(if (isSelected) Color(0xFF1E3A8A) else CardDarkBlue, RoundedCornerShape(8.dp))
-                                .clickable { selectedChannel = channel }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .weight(0.36f)
+                                .fillMaxHeight()
+                                .background(SidebarDarkBlue, RoundedCornerShape(10.dp))
+                                .padding(4.dp)
                         ) {
-                            Text(channel.number.toString(), color = TextSecondary, fontSize = 14.sp, modifier = Modifier.width(34.dp))
-                            AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(32.dp).padding(end = 8.dp))
-                            Text(channel.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            items(categories) { cat ->
+                                val isSelected = selectedCategoryId == cat.id
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 2.dp)
+                                        .background(if (isSelected) Color(0xFF1E3A8A) else Color.Transparent, RoundedCornerShape(6.dp))
+                                        .clickable { selectedCategoryId = cat.id }
+                                        .padding(8.dp)
+                                ) {
+                                    Text(cat.name, color = if (isSelected) Color.White else TextSecondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    LazyColumn(modifier = Modifier.weight(0.64f).fillMaxHeight()) {
+                        items(filteredChannels) { channel ->
+                            val isSelected = selectedChannel == channel
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 3.dp)
+                                    .background(if (isSelected) Color(0xFF1E3A8A) else CardDarkBlue, RoundedCornerShape(8.dp))
+                                    .clickable { selectedChannel = channel }
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(channel.number.toString(), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(30.dp))
+                                AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(26.dp).padding(end = 6.dp))
+                                Text(channel.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
             }
         } else {
-            Row(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            // MI STICK (TV) & TELEFON YATAY MOD: Sol Kategoriler | Orta Kanallar | Sağ Önizleme
+            Row(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+                // 1. Sütun: Kategoriler
+                if (categories.isNotEmpty()) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(0.22f)
+                            .fillMaxHeight()
+                            .background(SidebarDarkBlue, RoundedCornerShape(12.dp))
+                            .padding(6.dp)
+                    ) {
+                        items(categories) { cat ->
+                            var isFocused by remember { mutableStateOf(false) }
+                            val isSelected = selectedCategoryId == cat.id
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 3.dp)
+                                    .background(
+                                        when {
+                                            isFocused -> AquaAccent.copy(alpha = 0.25f)
+                                            isSelected -> Color(0xFF1E3A8A)
+                                            else -> Color.Transparent
+                                        },
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .border(
+                                        width = if (isFocused) 1.5.dp else 0.dp,
+                                        color = if (isFocused) AquaAccent else Color.Transparent,
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .onFocusChanged { isFocused = it.isFocused }
+                                    .focusable()
+                                    .clickable { selectedCategoryId = cat.id }
+                                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = cat.name,
+                                    color = if (isSelected || isFocused) Color.White else TextSecondary,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
+
+                // 2. Sütun: Seçilen Kategorideki Kanallar
                 LazyColumn(
                     modifier = Modifier
-                        .weight(0.42f)
+                        .weight(0.34f)
                         .fillMaxHeight()
                         .background(CardDarkBlue, RoundedCornerShape(12.dp))
                         .padding(8.dp)
                 ) {
-                    items(channels) { channel ->
+                    items(filteredChannels) { channel ->
                         var isFocused by remember { mutableStateOf(false) }
                         val isSelected = selectedChannel == channel
                         Row(
@@ -209,26 +288,27 @@ fun LiveTvScreen(
                                     if (selectedChannel == channel) isFullscreen = true
                                     else selectedChannel = channel
                                 }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(channel.number.toString(), color = if (isFocused) Color.White else TextSecondary, fontSize = 15.sp, modifier = Modifier.width(36.dp))
-                            AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(34.dp).padding(end = 8.dp))
+                            Text(channel.number.toString(), color = if (isFocused) Color.White else TextSecondary, fontSize = 14.sp, modifier = Modifier.width(34.dp))
+                            AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(30.dp).padding(end = 8.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(channel.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(channel.currentProgram, color = if (isFocused) Color(0xFFE0F2FE) else TextSecondary, fontSize = 12.sp, maxLines = 1)
+                                Text(channel.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(channel.currentProgram, color = if (isFocused) Color(0xFFE0F2FE) else TextSecondary, fontSize = 11.sp, maxLines = 1)
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-                Column(modifier = Modifier.weight(0.58f).fillMaxHeight()) {
+                // 3. Sütun: Önizleme Ekranı & Rehber
+                Column(modifier = Modifier.weight(0.44f).fillMaxHeight()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(0.52f)
+                            .weight(0.54f)
                             .background(Color.Black, RoundedCornerShape(12.dp))
                             .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
                     ) {
@@ -237,24 +317,24 @@ fun LiveTvScreen(
                             modifier = Modifier.fillMaxSize()
                         )
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(0.48f)
+                            .weight(0.46f)
                             .background(CardDarkBlue, RoundedCornerShape(12.dp))
-                            .padding(16.dp)
+                            .padding(14.dp)
                     ) {
-                        Text(selectedChannel?.name ?: "", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(selectedChannel?.name ?: "", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(modifier = Modifier.height(6.dp))
                         LinearProgressIndicator(progress = { 0.45f }, modifier = Modifier.fillMaxWidth().height(4.dp), color = AquaAccent, trackColor = Color(0xFF1E293B))
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text("REHBER", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text("Şimdi: ${selectedChannel?.currentProgram}", color = Color.White, fontSize = 14.sp)
-                        Text("Sonra: ${selectedChannel?.nextProgram}", color = TextSecondary, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text("REHBER", color = AquaAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("Şimdi: ${selectedChannel?.currentProgram}", color = Color.White, fontSize = 13.sp, maxLines = 1)
+                        Text("Sonra: ${selectedChannel?.nextProgram}", color = TextSecondary, fontSize = 13.sp, maxLines = 1)
                         Spacer(modifier = Modifier.weight(1f))
-                        Text("Kanal menüsü için SAĞ OK tuşuna veya ☰ Seçenekler'e basın ►", color = TextSecondary, fontSize = 12.sp)
+                        Text("Menü için SAĞ OK veya ☰ Seçenekler ►", color = TextSecondary, fontSize = 11.sp)
                     }
                 }
             }
@@ -302,16 +382,3 @@ fun LiveTvScreen(
                                 showRightDrawer = false
                             }
                             DrawerMenuItem.RELOAD_STREAM -> {
-                                exoPlayer.prepare()
-                                showRightDrawer = false
-                            }
-                            else -> {
-                                showRightDrawer = false
-                            }
-                        }
-                    }
-                )
-            }
-        }
-    }
-}
