@@ -212,7 +212,7 @@ fun LiveTvScreen(
                                 showRightDrawer = false
                             }
                         }
-                    },
+                    }
                     onDismiss = { showRightDrawer = false }
                 )
             }
