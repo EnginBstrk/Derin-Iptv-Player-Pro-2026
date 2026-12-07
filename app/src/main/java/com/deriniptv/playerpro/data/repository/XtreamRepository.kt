@@ -22,6 +22,14 @@ data class CategoryItem(
     val name: String
 )
 
+data class CatchupProgram(
+    val id: String,
+    val title: String,
+    val startFormatted: String,
+    val timeshiftStart: String,
+    val durationMinutes: Int
+)
+
 data class EpisodeItem(
     val id: Int,
     val season: Int,
@@ -158,7 +166,7 @@ class XtreamRepository(baseUrl: String) {
                             }
                             reader.endObject()
                             if (name.isBlank()) name = "Kanal $index"
-                                                        list.add(
+                            list.add(
                                 ChannelItem(
                                     streamId = id,
                                     number = num,
@@ -180,7 +188,7 @@ class XtreamRepository(baseUrl: String) {
             }
         }
 
-       suspend fun fetchCatchupPrograms(username: String, password: String, streamId: Int): Result<List<CatchupProgram>> =
+    suspend fun fetchCatchupPrograms(username: String, password: String, streamId: Int): Result<List<CatchupProgram>> =
         withContext(Dispatchers.IO) {
             try {
                 val body = api.getSimpleEpg(username, password, streamId)
@@ -218,14 +226,12 @@ class XtreamRepository(baseUrl: String) {
                                         }
                                     }
                                     reader.endObject()
-
                                     if (startTs == 0L && startStr.isNotBlank()) {
                                         startTs = try { (rawDateFmt.parse(startStr)?.time ?: 0L) / 1000 } catch (e: Exception) { 0L }
                                     }
                                     if (stopTs == 0L && stopStr.isNotBlank()) {
                                         stopTs = try { (rawDateFmt.parse(stopStr)?.time ?: 0L) / 1000 } catch (e: Exception) { 0L }
                                     }
-
                                     if (startTs > 0 && startTs < nowSec) {
                                         val startDate = Date(startTs * 1000)
                                         val durationMin = if (stopTs > startTs) ((stopTs - startTs) / 60).toInt().coerceAtLeast(1) else 60
@@ -296,66 +302,13 @@ class XtreamRepository(baseUrl: String) {
             }
         }
 
-            suspend fun fetchSeriesEpisodes(username: String, password: String, seriesId: Int): Result<List<EpisodeItem>> =
+    suspend fun fetchSeries(username: String, password: String): Result<List<VodItem>> =
         withContext(Dispatchers.IO) {
             try {
-                val body = api.getSeriesInfo(username, password, seriesId)
-                val list = mutableListOf<EpisodeItem>()
+                val body = api.getSeries(username, password)
+                val list = ArrayList<VodItem>(1000)
                 body.byteStream().use { stream ->
                     val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
                     reader.isLenient = true
-                    if (reader.peek() == JsonToken.BEGIN_OBJECT) {
-                        reader.beginObject()
-                        while (reader.hasNext()) {
-                            if (reader.nextName() == "episodes" && reader.peek() == JsonToken.BEGIN_OBJECT) {
-                                reader.beginObject()
-                                while (reader.hasNext()) {
-                                    val seasonKey = reader.nextName().toIntOrNull() ?: 1
-                                    if (reader.peek() == JsonToken.BEGIN_ARRAY) {
-                                        reader.beginArray()
-                                        while (reader.hasNext()) {
-                                            var epId = 0
-                                            var epNum = 1
-                                            var epTitle = ""
-                                            var ext = "mp4"
-                                            reader.beginObject()
-                                            while (reader.hasNext()) {
-                                                when (reader.nextName()) {
-                                                    "id" -> epId = reader.nextIntSafe(0)
-                                                    "episode_num" -> epNum = reader.nextIntSafe(1)
-                                                    "title" -> epTitle = reader.nextStringSafe()
-                                                    "container_extension" -> ext = reader.nextStringSafe().ifBlank { "mp4" }
-                                                    else -> reader.skipValue()
-                                                }
-                                            }
-                                            reader.endObject()
-                                            if (epId > 0) {
-                                                list.add(
-                                                    EpisodeItem(
-                                                        id = epId,
-                                                        season = seasonKey,
-                                                        episodeNum = epNum,
-                                                        title = epTitle.ifBlank { "Sezon $seasonKey - Bölüm $epNum" },
-                                                        extension = ext
-                                                    )
-                                                )
-                                            }
-                                        }
-                                        reader.endArray()
-                                    } else {
-                                        reader.skipValue()
-                                    }
-                                }
-                                reader.endObject()
-                            } else {
-                                reader.skipValue()
-                            }
-                        }
-                        reader.endObject()
-                    }
-                }
-                Result.success(list)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
+                    if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                        reader.beginArray()
