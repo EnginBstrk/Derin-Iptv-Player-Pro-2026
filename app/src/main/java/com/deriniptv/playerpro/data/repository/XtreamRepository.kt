@@ -22,12 +22,12 @@ data class CategoryItem(
     val name: String
 )
 
-data class CatchupProgram(
-    val id: String,
+data class EpisodeItem(
+    val id: Int,
+    val season: Int,
+    val episodeNum: Int,
     val title: String,
-    val startFormatted: String,
-    val timeshiftStart: String,
-    val durationMinutes: Int
+    val extension: String
 )
 
 class XtreamRepository(baseUrl: String) {
