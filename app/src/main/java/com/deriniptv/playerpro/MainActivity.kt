@@ -154,7 +154,7 @@ class MainActivity : ComponentActivity() {
                         categories = emptyList(),
                         onBack = { currentScreen = "HOME" }
                     )
-                    "SETTINGS" -> {
+                                       "SETTINGS" -> {
                         BackHandler { currentScreen = "HOME" }
                         SettingsScreen(
                             onEditLogin = { currentScreen = "LOGIN" },
@@ -165,3 +165,4 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
