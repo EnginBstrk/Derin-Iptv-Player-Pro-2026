@@ -458,7 +458,14 @@ private fun LandscapeLiveTvBody(
                 AndroidView(factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } }, modifier = Modifier.fillMaxSize())
             }
             Spacer(modifier = Modifier.height(12.dp))
-            @Composable
+                    Text("⏪ Geçmiş Yayınları İzle (Catch-Up)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CatchupOverlayDialog(
     channelName: String,
     isPortrait: Boolean,
