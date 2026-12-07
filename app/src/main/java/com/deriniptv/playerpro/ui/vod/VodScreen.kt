@@ -251,56 +251,7 @@ fun VodScreen(
             }
         }
 
-        // DİZİ SEZON VE BÖLÜM SEÇİM PENCERESİ
-        if (selectedSeriesForEpisodes != null && playingUrl == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xD9000000))
-                    .clickable { selectedSeriesForEpisodes = null },
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth(if (isPortrait) 0.92f else 0.6f)
-                        .fillMaxHeight(0.84f)
-                        .background(CardDarkBlue, RoundedCornerShape(16.dp))
-                        .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
-                        .clickable(enabled = false) {}
-                        .padding(16.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = selectedSeriesForEpisodes?.title ?: "Bölümler",
-                            color = AquaAccent,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Box(
-                            modifier = Modifier
-                                .background(SidebarDarkBlue, RoundedCornerShape(6.dp))
-                                .clickable { selectedSeriesForEpisodes = null }
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text("✕ Kapat", color = Color.White, fontSize = 13.sp)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    when {
-                        isLoadingEpisodes -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = AquaAccent)
-                        }
-                        episodes.isEmpty() -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Bu dizi için bölüm bulunamadı.", color = TextSecondary, fontSize = 14.sp)
-                        }
-                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(episodes) { ep ->
-                                var isFocused by remember { mutableStateOf(false) }
-                                Row(
-                                        // DİZİ SEZON VE BÖLÜM SEÇİM PENCERESİ
+                // DİZİ SEZON VE BÖLÜM SEÇİM PENCERESİ
         if (selectedSeriesForEpisodes != null && playingUrl == null) {
             Box(
                 modifier = Modifier
