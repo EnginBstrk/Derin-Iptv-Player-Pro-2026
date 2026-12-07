@@ -460,13 +460,7 @@ private fun LandscapeLiveTvBody(
             Spacer(modifier = Modifier.height(12.dp))
                     Text("⏪ Geçmiş Yayınları İzle (Catch-Up)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
+        
 @Composable
 private fun CatchupOverlayDialog(
     channelName: String,
