@@ -1,0 +1,134 @@
+package com.deriniptv.playerpro
+
+import android.content.Context
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.deriniptv.playerpro.data.repository.XtreamRepository
+import com.deriniptv.playerpro.ui.home.HomeScreen
+import com.deriniptv.playerpro.ui.livetv.ChannelItem
+import com.deriniptv.playerpro.ui.livetv.LiveTvScreen
+import com.deriniptv.playerpro.ui.login.LoginScreen
+import com.deriniptv.playerpro.ui.settings.SettingsScreen
+import com.deriniptv.playerpro.ui.theme.AquaAccent
+import com.deriniptv.playerpro.ui.theme.MainBackgroundGradient
+import com.deriniptv.playerpro.ui.vod.VodItem
+import com.deriniptv.playerpro.ui.vod.VodScreen
+import kotlinx.coroutines.async
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE)
+
+        setContent {
+            var serverUrl by remember { mutableStateOf(prefs.getString("server_url", "") ?: "") }
+            var username by remember { mutableStateOf(prefs.getString("username", "") ?: "") }
+            var password by remember { mutableStateOf(prefs.getString("password", "") ?: "") }
+
+            var currentScreen by remember {
+                mutableStateOf(if (serverUrl.isNotEmpty() && username.isNotEmpty()) "HOME" else "LOGIN")
+            }
+
+            var liveChannels by remember { mutableStateOf<List<ChannelItem>>(emptyList()) }
+            var movies by remember { mutableStateOf<List<VodItem>>(emptyList()) }
+            var series by remember { mutableStateOf<List<VodItem>>(emptyList()) }
+            var isLoading by remember { mutableStateOf(false) }
+
+            LaunchedEffect(serverUrl, username, password) {
+                if (serverUrl.isNotEmpty() && username.isNotEmpty()) {
+                    isLoading = true
+                    val repo = XtreamRepository(serverUrl)
+                    val liveDeferred = async { repo.fetchLiveChannels(username, password) }
+                    val moviesDeferred = async { repo.fetchMovies(username, password) }
+                    val seriesDeferred = async { repo.fetchSeries(username, password) }
+
+                    liveDeferred.await().onSuccess { liveChannels = it }
+                    moviesDeferred.await().onSuccess { movies = it }
+                    seriesDeferred.await().onSuccess { series = it }
+                    isLoading = false
+                }
+            }
+
+            if (isLoading && currentScreen != "HOME" && currentScreen != "LOGIN") {
+                Box(
+                    modifier = Modifier.fillMaxSize().background(MainBackgroundGradient),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = AquaAccent)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text("İçerikler hazırlanıyor...", color = Color.White, fontSize = 18.sp)
+                    }
+                }
+            } else {
+                when (currentScreen) {
+                    "LOGIN" -> LoginScreen(
+                        onLoginSuccess = { url, user, pass ->
+                            serverUrl = url
+                            username = user
+                            password = pass
+                            currentScreen = "HOME"
+                        }
+                    )
+                    "HOME" -> HomeScreen(
+                        onNavigateLiveTv = { currentScreen = "LIVE_TV" },
+                        onNavigateMovies = { currentScreen = "MOVIES" },
+                        onNavigateSeries = { currentScreen = "SERIES" },
+                        onNavigateSearch = { currentScreen = "SEARCH" },
+                        onNavigateSettings = { currentScreen = "SETTINGS" }
+                    )
+                    "LIVE_TV" -> LiveTvScreen(
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        channels = liveChannels,
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "MOVIES" -> VodScreen(
+                        title = "Filmler",
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        items = movies,
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "SERIES" -> VodScreen(
+                        title = "Diziler",
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        items = series,
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "SEARCH" -> VodScreen(
+                        title = "Genel Arama",
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        items = movies + series,
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "SETTINGS" -> {
+                        BackHandler { currentScreen = "HOME" }
+                        SettingsScreen(
+                            onEditLogin = { currentScreen = "LOGIN" },
+                            onBack = { currentScreen = "HOME" }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
