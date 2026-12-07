@@ -100,8 +100,8 @@ fun LiveTvScreen(
     var isLoadingCatchup by remember { mutableStateOf(false) }
     var activeCatchupTitle by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(baseChannels) {
-        if (selectedChannel == null && baseChannels.isNotEmpty()) {
+        LaunchedEffect(baseChannels) {
+        if (baseChannels.isNotEmpty() && (selectedChannel == null || !baseChannels.contains(selectedChannel))) {
             selectedChannel = baseChannels.first()
         }
     }
