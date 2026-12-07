@@ -140,10 +140,10 @@ fun LiveTvScreen(
         }
     }
 
-    fun playCatchupProgram(prog: CatchupProgram) {
+        fun playCatchupProgram(prog: CatchupProgram) {
         val ch = selectedChannel ?: return
         val baseUrl = serverUrl.trimEnd('/')
-        val timeshiftUrl = "$baseUrl/timeshift/$username/$password/${prog.durationMinutes}/${prog.timeshiftStart}/${ch.streamId}.m3u8"
+        val timeshiftUrl = "$baseUrl/timeshift/$username/$password/${prog.durationMinutes}/${prog.timeshiftStart}/${ch.streamId}.ts"
         activeCatchupTitle = "⏪ ARŞİV: ${prog.title} (${prog.startFormatted})"
         exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
         exoPlayer.prepare()
