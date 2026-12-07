@@ -300,15 +300,7 @@ fun VodScreen(
                             items(episodes) { ep ->
                                 var isFocused by remember { mutableStateOf(false) }
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(if (isFocused) Color(0xFF1E3A8A) else SidebarDarkBlue, RoundedCornerShape(8.dp))
-                                        .border(if (isFocused) 1.dp else 0.dp, AquaAccent, RoundedCornerShape(8.dp))
-                                        .onFocusChanged { isFocused = it.isFocused }
-                                        .focusable()
-                                        .clickable {
-
-        // DİZİ SEZON VE BÖLÜM SEÇİM PENCERESİ
+                                        // DİZİ SEZON VE BÖLÜM SEÇİM PENCERESİ
         if (selectedSeriesForEpisodes != null && playingUrl == null) {
             Box(
                 modifier = Modifier
@@ -384,3 +376,5 @@ fun VodScreen(
                 }
             }
         }
+    }
+}
