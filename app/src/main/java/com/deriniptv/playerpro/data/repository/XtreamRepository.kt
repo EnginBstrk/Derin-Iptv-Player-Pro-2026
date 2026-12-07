@@ -180,13 +180,15 @@ class XtreamRepository(baseUrl: String) {
             }
         }
 
-    suspend fun fetchCatchupPrograms(username: String, password: String, streamId: Int): Result<List<CatchupProgram>> =
+       suspend fun fetchCatchupPrograms(username: String, password: String, streamId: Int): Result<List<CatchupProgram>> =
         withContext(Dispatchers.IO) {
             try {
                 val body = api.getSimpleEpg(username, password, streamId)
                 val programs = mutableListOf<CatchupProgram>()
                 val displayFmt = SimpleDateFormat("dd MMM HH:mm", Locale("tr"))
                 val urlFmt = SimpleDateFormat("yyyy-MM-dd:HH-mm", Locale.US)
+                val rawDateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+                val nowSec = System.currentTimeMillis() / 1000
 
                 body.byteStream().use { stream ->
                     val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
@@ -199,24 +201,34 @@ class XtreamRepository(baseUrl: String) {
                                 while (reader.hasNext()) {
                                     var id = ""
                                     var title = ""
+                                    var startStr = ""
+                                    var stopStr = ""
                                     var startTs = 0L
                                     var stopTs = 0L
-                                    var hasArchive = 0
                                     reader.beginObject()
                                     while (reader.hasNext()) {
                                         when (reader.nextName()) {
                                             "id" -> id = reader.nextStringSafe()
                                             "title" -> title = decodeBase64Safe(reader.nextStringSafe())
+                                            "start" -> startStr = reader.nextStringSafe()
+                                            "end", "stop" -> stopStr = reader.nextStringSafe()
                                             "start_timestamp" -> startTs = reader.nextStringSafe().toLongOrNull() ?: 0L
                                             "stop_timestamp" -> stopTs = reader.nextStringSafe().toLongOrNull() ?: 0L
-                                            "has_archive" -> hasArchive = reader.nextIntSafe(0)
                                             else -> reader.skipValue()
                                         }
                                     }
                                     reader.endObject()
-                                    if (startTs > 0 && stopTs > startTs && (hasArchive == 1 || startTs < System.currentTimeMillis() / 1000)) {
+
+                                    if (startTs == 0L && startStr.isNotBlank()) {
+                                        startTs = try { (rawDateFmt.parse(startStr)?.time ?: 0L) / 1000 } catch (e: Exception) { 0L }
+                                    }
+                                    if (stopTs == 0L && stopStr.isNotBlank()) {
+                                        stopTs = try { (rawDateFmt.parse(stopStr)?.time ?: 0L) / 1000 } catch (e: Exception) { 0L }
+                                    }
+
+                                    if (startTs > 0 && startTs < nowSec) {
                                         val startDate = Date(startTs * 1000)
-                                        val durationMin = ((stopTs - startTs) / 60).toInt().coerceAtLeast(1)
+                                        val durationMin = if (stopTs > startTs) ((stopTs - startTs) / 60).toInt().coerceAtLeast(1) else 60
                                         programs.add(
                                             CatchupProgram(
                                                 id = id,
