@@ -2,6 +2,7 @@ package com.deriniptv.playerpro
 
 import android.content.Context
 import android.os.Bundle
+import android.view.WindowManager 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -25,6 +26,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val prefs = getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE)
 
         setContent {
