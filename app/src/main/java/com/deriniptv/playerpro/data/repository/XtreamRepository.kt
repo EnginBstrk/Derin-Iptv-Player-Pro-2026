@@ -1,5 +1,6 @@
 package com.deriniptv.playerpro.data.repository
 
+import android.util.Base64
 import com.deriniptv.playerpro.data.api.XtreamApi
 import com.deriniptv.playerpro.ui.livetv.ChannelItem
 import com.deriniptv.playerpro.ui.vod.VodItem
@@ -11,11 +12,22 @@ import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
 import retrofit2.Retrofit
 import java.io.InputStreamReader
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 data class CategoryItem(
     val id: String,
     val name: String
+)
+
+data class CatchupProgram(
+    val id: String,
+    val title: String,
+    val startFormatted: String,
+    val timeshiftStart: String, // YYYY-MM-DD:HH-mm formatı
+    val durationMinutes: Int
 )
 
 class XtreamRepository(baseUrl: String) {
@@ -54,6 +66,15 @@ class XtreamRepository(baseUrl: String) {
             JsonToken.NUMBER -> try { nextInt() } catch (e: Exception) { nextDouble().toInt() }
             JsonToken.STRING -> nextString().trim().toDoubleOrNull()?.toInt() ?: default
             else -> { skipValue(); default }
+        }
+    }
+
+    private fun decodeBase64Safe(raw: String): String {
+        return try {
+            val decoded = Base64.decode(raw, Base64.DEFAULT)
+            String(decoded, Charsets.UTF_8)
+        } catch (e: Exception) {
+            raw
         }
     }
 
@@ -120,6 +141,8 @@ class XtreamRepository(baseUrl: String) {
                             var name = ""
                             var logo = ""
                             var catId = ""
+                            var tvArchive = 0
+                            var archiveDuration = 0
                             reader.beginObject()
                             while (reader.hasNext()) {
                                 when (reader.nextName()) {
@@ -128,18 +151,92 @@ class XtreamRepository(baseUrl: String) {
                                     "name" -> name = reader.nextStringSafe()
                                     "stream_icon" -> logo = reader.nextStringSafe()
                                     "category_id" -> catId = reader.nextStringSafe()
+                                    "tv_archive" -> tvArchive = reader.nextIntSafe(0)
+                                    "tv_archive_duration" -> archiveDuration = reader.nextIntSafe(0)
                                     else -> reader.skipValue()
                                 }
                             }
                             reader.endObject()
                             if (name.isBlank()) name = "Kanal $index"
-                            list.add(ChannelItem(streamId = id, number = num, name = name, logoUrl = logo, categoryId = catId))
+                            list.add(
+                                ChannelItem(
+                                    streamId = id,
+                                    number = num,
+                                    name = name,
+                                    logoUrl = logo,
+                                    categoryId = catId,
+                                    hasCatchup = tvArchive == 1,
+                                    catchupDays = archiveDuration
+                                )
+                            )
                             index++
                         }
                         reader.endArray()
                     }
                 }
                 Result.success(list)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    suspend fun fetchCatchupPrograms(username: String, password: String, streamId: Int): Result<List<CatchupProgram>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val body = api.getSimpleEpg(username, password, streamId)
+                val programs = mutableListOf<CatchupProgram>()
+                val displayFmt = SimpleDateFormat("dd MMM HH:mm", Locale("tr"))
+                val urlFmt = SimpleDateFormat("yyyy-MM-dd:HH-mm", Locale.US)
+
+                body.byteStream().use { stream ->
+                    val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
+                    reader.isLenient = true
+                    if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                        reader.beginObject()
+                        while (reader.hasNext()) {
+                            if (reader.nextName() == "epg_listings" && reader.peek() == JsonToken.BEGIN_ARRAY) {
+                                reader.beginArray()
+                                while (reader.hasNext()) {
+                                    var id = ""
+                                    var title = ""
+                                    var startTs = 0L
+                                    var stopTs = 0L
+                                    var hasArchive = 0
+                                    reader.beginObject()
+                                    while (reader.hasNext()) {
+                                        when (reader.nextName()) {
+                                            "id" -> id = reader.nextStringSafe()
+                                            "title" -> title = decodeBase64Safe(reader.nextStringSafe())
+                                            "start_timestamp" -> startTs = reader.nextStringSafe().toLongOrNull() ?: 0L
+                                            "stop_timestamp" -> stopTs = reader.nextStringSafe().toLongOrNull() ?: 0L
+                                            "has_archive" -> hasArchive = reader.nextIntSafe(0)
+                                            else -> reader.skipValue()
+                                        }
+                                    }
+                                    reader.endObject()
+                                    if (startTs > 0 && stopTs > startTs && (hasArchive == 1 || startTs < System.currentTimeMillis() / 1000)) {
+                                        val startDate = Date(startTs * 1000)
+                                        val durationMin = ((stopTs - startTs) / 60).toInt().coerceAtLeast(1)
+                                        programs.add(
+                                            CatchupProgram(
+                                                id = id,
+                                                title = title.ifBlank { "Arşiv Yayını" },
+                                                startFormatted = displayFmt.format(startDate),
+                                                timeshiftStart = urlFmt.format(startDate),
+                                                durationMinutes = durationMin
+                                            )
+                                        )
+                                    }
+                                }
+                                reader.endArray()
+                            } else {
+                                reader.skipValue()
+                            }
+                        }
+                        reader.endObject()
+                    }
+                }
+                Result.success(programs.reversed())
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -211,19 +308,3 @@ class XtreamRepository(baseUrl: String) {
                                     "cover" -> poster = reader.nextStringSafe()
                                     "category_id" -> catId = reader.nextStringSafe()
                                     else -> reader.skipValue()
-                                }
-                            }
-                            reader.endObject()
-                            if (name.isBlank()) name = "Dizi $index"
-                            list.add(VodItem(id = id, title = name, posterUrl = poster, categoryId = catId, isSeries = true))
-                            index++
-                        }
-                        reader.endArray()
-                    }
-                }
-                Result.success(list)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-}
