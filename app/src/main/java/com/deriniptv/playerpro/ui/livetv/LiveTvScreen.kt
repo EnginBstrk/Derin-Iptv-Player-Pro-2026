@@ -450,8 +450,9 @@ private fun LandscapeLiveTvBody(
                 }
             }
         }
+    }
 
-        Spacer(modifier = Modifier.width(12.dp))
+    Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(0.44f).fillMaxHeight()) {
             Box(modifier = Modifier.fillMaxWidth().weight(0.54f).background(Color.Black, RoundedCornerShape(12.dp)).border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))) {
@@ -532,4 +533,5 @@ private fun CatchupOverlayDialog(
             }
         }
     }
+}
 }
