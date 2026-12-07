@@ -284,7 +284,7 @@ class XtreamRepository(baseUrl: String) {
             }
         }
 
-    suspend fun fetchSeries(username: String, password: String): Result<List<VodItem>> =
+        suspend fun fetchSeries(username: String, password: String): Result<List<VodItem>> =
         withContext(Dispatchers.IO) {
             try {
                 val body = api.getSeries(username, password)
@@ -308,3 +308,19 @@ class XtreamRepository(baseUrl: String) {
                                     "cover" -> poster = reader.nextStringSafe()
                                     "category_id" -> catId = reader.nextStringSafe()
                                     else -> reader.skipValue()
+                                }
+                            }
+                            reader.endObject()
+                            if (name.isBlank()) name = "Dizi $index"
+                            list.add(VodItem(id = id, title = name, posterUrl = poster, categoryId = catId, isSeries = true))
+                            index++
+                        }
+                        reader.endArray()
+                    }
+                }
+                Result.success(list)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+}
