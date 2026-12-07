@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
                         categories = seriesCategories,
                         onBack = { currentScreen = "HOME" }
                     )
-                    "SEARCH" -> VodScreen(
+                                       "SEARCH" -> VodScreen(
                         title = "Genel Arama",
                         serverUrl = serverUrl,
                         username = username,
@@ -175,6 +175,10 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
+        }
+    }
+}
 
                 // Alt kısımda yükleme durumu veya hata mesajı göstergesi
                 if (statusMessage.isNotEmpty() && currentScreen == "HOME") {
