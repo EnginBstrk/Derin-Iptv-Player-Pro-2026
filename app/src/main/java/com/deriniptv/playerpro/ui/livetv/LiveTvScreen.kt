@@ -134,7 +134,6 @@ fun LiveTvScreen(
                 modifier = Modifier.fillMaxSize()
             )
         } else if (isPortrait) {
-            // CEP TELEFONU DİKEY MOD
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                 Box(
                     modifier = Modifier
@@ -176,7 +175,6 @@ fun LiveTvScreen(
                 }
             }
         } else {
-            // MI STICK (TV) & CEP TELEFONU YATAY MOD
             Row(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 LazyColumn(
                     modifier = Modifier
@@ -225,3 +223,5 @@ fun LiveTvScreen(
                 }
 
                 Spacer(modifier = Modifier.width(16.dp))
+
+                Column(modifier = Modifier.weight(0.58f).fillMaxHeight()) {
