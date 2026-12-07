@@ -8,6 +8,30 @@ import retrofit2.http.Streaming
 interface XtreamApi {
     @Streaming
     @GET("player_api.php")
+    suspend fun getLiveCategories(
+        @Query("username") user: String,
+        @Query("password") pass: String,
+        @Query("action") action: String = "get_live_categories"
+    ): ResponseBody
+
+    @Streaming
+    @GET("player_api.php")
+    suspend fun getVodCategories(
+        @Query("username") user: String,
+        @Query("password") pass: String,
+        @Query("action") action: String = "get_vod_categories"
+    ): ResponseBody
+
+    @Streaming
+    @GET("player_api.php")
+    suspend fun getSeriesCategories(
+        @Query("username") user: String,
+        @Query("password") pass: String,
+        @Query("action") action: String = "get_series_categories"
+    ): ResponseBody
+
+    @Streaming
+    @GET("player_api.php")
     suspend fun getLiveStreams(
         @Query("username") user: String,
         @Query("password") pass: String,
