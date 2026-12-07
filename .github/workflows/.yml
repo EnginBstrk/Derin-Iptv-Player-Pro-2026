@@ -20,10 +20,10 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: gradlew için çalıştırma izni ver
-        working-directory: ./android
-        run: chmod +x gradlew
+      - name: Gradle Kurulumu (gradlew ihtiyacını ortadan kaldırır)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
-      - name: Projeyi derle (Build)
-        working-directory: ./android
-        run: ./gradlew assembleDebug
+      - name: Projeyi derle
+        run: gradle build
