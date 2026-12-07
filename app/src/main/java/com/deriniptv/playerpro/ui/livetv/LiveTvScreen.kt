@@ -41,6 +41,8 @@ data class ChannelItem(
     val name: String = "",
     val logoUrl: String = "",
     val categoryId: String = "",
+    val hasCatchup: Boolean = false,
+    val catchupDays: Int = 0,
     val currentProgram: String = "Canlı Yayın",
     val nextProgram: String = "Sonraki Program"
 )
