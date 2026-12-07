@@ -26,7 +26,7 @@ data class CatchupProgram(
     val id: String,
     val title: String,
     val startFormatted: String,
-    val timeshiftStart: String, // YYYY-MM-DD:HH-mm formatı
+    val timeshiftStart: String,
     val durationMinutes: Int
 )
 
@@ -284,48 +284,6 @@ class XtreamRepository(baseUrl: String) {
             }
         }
 
-        suspend fun fetchMovies(username: String, password: String): Result<List<VodItem>> =
-        withContext(Dispatchers.IO) {
-            try {
-                val body = api.getVodStreams(username, password)
-                val list = ArrayList<VodItem>(2000)
-                body.byteStream().use { stream ->
-                    val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
-                    reader.isLenient = true
-                    if (reader.peek() == JsonToken.BEGIN_ARRAY) {
-                        reader.beginArray()
-                        var index = 1
-                        while (reader.hasNext()) {
-                            var id = index
-                            var name = ""
-                            var poster = ""
-                            var ext = "mp4"
-                            var catId = ""
-                            reader.beginObject()
-                            while (reader.hasNext()) {
-                                when (reader.nextName()) {
-                                    "stream_id" -> id = reader.nextIntSafe(index)
-                                    "name" -> name = reader.nextStringSafe()
-                                    "stream_icon" -> poster = reader.nextStringSafe()
-                                    "container_extension" -> ext = reader.nextStringSafe().ifBlank { "mp4" }
-                                    "category_id" -> catId = reader.nextStringSafe()
-                                    else -> reader.skipValue()
-                                }
-                            }
-                            reader.endObject()
-                            if (name.isBlank()) name = "Film $index"
-                            list.add(VodItem(id = id, title = name, posterUrl = poster, extension = ext, categoryId = catId, isSeries = false))
-                            index++
-                        }
-                        reader.endArray()
-                    }
-                }
-                Result.success(list)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-
     suspend fun fetchSeries(username: String, password: String): Result<List<VodItem>> =
         withContext(Dispatchers.IO) {
             try {
@@ -350,19 +308,3 @@ class XtreamRepository(baseUrl: String) {
                                     "cover" -> poster = reader.nextStringSafe()
                                     "category_id" -> catId = reader.nextStringSafe()
                                     else -> reader.skipValue()
-                                }
-                            }
-                            reader.endObject()
-                            if (name.isBlank()) name = "Dizi $index"
-                            list.add(VodItem(id = id, title = name, posterUrl = poster, categoryId = catId, isSeries = true))
-                            index++
-                        }
-                        reader.endArray()
-                    }
-                }
-                Result.success(list)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-}
