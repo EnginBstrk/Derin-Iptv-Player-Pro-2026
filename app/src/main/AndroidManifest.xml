@@ -16,9 +16,7 @@
         android:allowBackup="true"
         android:label="Derin IPTV Player Pro"
         android:supportsRtl="true"
-        <application
         android:usesCleartextTraffic="true"
-    ...>
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
