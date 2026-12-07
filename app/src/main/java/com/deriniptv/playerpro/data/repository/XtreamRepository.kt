@@ -8,9 +8,15 @@ import com.google.gson.stream.JsonToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody
 import retrofit2.Retrofit
 import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
+
+data class CategoryItem(
+    val id: String,
+    val name: String
+)
 
 class XtreamRepository(baseUrl: String) {
 
@@ -51,6 +57,52 @@ class XtreamRepository(baseUrl: String) {
         }
     }
 
+    private fun parseCategories(body: ResponseBody): List<CategoryItem> {
+        val list = mutableListOf(CategoryItem(id = "ALL", name = "Tümü"))
+        body.byteStream().use { stream ->
+            val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
+            reader.isLenient = true
+            if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                reader.beginArray()
+                while (reader.hasNext()) {
+                    var id = ""
+                    var name = ""
+                    reader.beginObject()
+                    while (reader.hasNext()) {
+                        when (reader.nextName()) {
+                            "category_id" -> id = reader.nextStringSafe()
+                            "category_name" -> name = reader.nextStringSafe()
+                            else -> reader.skipValue()
+                        }
+                    }
+                    reader.endObject()
+                    if (id.isNotBlank() && name.isNotBlank()) {
+                        list.add(CategoryItem(id = id, name = name))
+                    }
+                }
+                reader.endArray()
+            }
+        }
+        return list
+    }
+
+    suspend fun fetchLiveCategories(username: String, password: String): Result<List<CategoryItem>> =
+        withContext(Dispatchers.IO) {
+            try { Result.success(parseCategories(api.getLiveCategories(username, password))) }
+            catch (e: Exception) { Result.failure(e) }
+        }
+
+    suspend fun fetchVodCategories(username: String, password: String): Result<List<CategoryItem>> =
+        withContext(Dispatchers.IO) {
+            try { Result.success(parseCategories(api.getVodCategories(username, password))) }
+            catch (e: Exception) { Result.failure(e) }
+        }
+
+    suspend fun fetchSeriesCategories(username: String, password: String): Result<List<CategoryItem>> =
+        withContext(Dispatchers.IO) {
+            try { Result.success(parseCategories(api.getSeriesCategories(username, password))) }
+            catch (e: Exception) { Result.failure(e) }
+        }
     suspend fun fetchLiveChannels(username: String, password: String): Result<List<ChannelItem>> =
         withContext(Dispatchers.IO) {
             try {
@@ -89,7 +141,6 @@ class XtreamRepository(baseUrl: String) {
                 }
                 Result.success(list)
             } catch (e: Exception) {
-                e.printStackTrace()
                 Result.failure(e)
             }
         }
@@ -110,6 +161,7 @@ class XtreamRepository(baseUrl: String) {
                             var name = ""
                             var poster = ""
                             var ext = "mp4"
+                            var catId = ""
                             reader.beginObject()
                             while (reader.hasNext()) {
                                 when (reader.nextName()) {
@@ -117,12 +169,13 @@ class XtreamRepository(baseUrl: String) {
                                     "name" -> name = reader.nextStringSafe()
                                     "stream_icon" -> poster = reader.nextStringSafe()
                                     "container_extension" -> ext = reader.nextStringSafe().ifBlank { "mp4" }
+                                    "category_id" -> catId = reader.nextStringSafe()
                                     else -> reader.skipValue()
                                 }
                             }
                             reader.endObject()
                             if (name.isBlank()) name = "Film $index"
-                            list.add(VodItem(id = id, title = name, posterUrl = poster, extension = ext, isSeries = false))
+                            list.add(VodItem(id = id, title = name, posterUrl = poster, extension = ext, categoryId = catId, isSeries = false))
                             index++
                         }
                         reader.endArray()
@@ -130,7 +183,6 @@ class XtreamRepository(baseUrl: String) {
                 }
                 Result.success(list)
             } catch (e: Exception) {
-                e.printStackTrace()
                 Result.failure(e)
             }
         }
@@ -150,18 +202,20 @@ class XtreamRepository(baseUrl: String) {
                             var id = index
                             var name = ""
                             var poster = ""
+                            var catId = ""
                             reader.beginObject()
                             while (reader.hasNext()) {
                                 when (reader.nextName()) {
                                     "series_id" -> id = reader.nextIntSafe(index)
                                     "name" -> name = reader.nextStringSafe()
                                     "cover" -> poster = reader.nextStringSafe()
+                                    "category_id" -> catId = reader.nextStringSafe()
                                     else -> reader.skipValue()
                                 }
                             }
                             reader.endObject()
                             if (name.isBlank()) name = "Dizi $index"
-                            list.add(VodItem(id = id, title = name, posterUrl = poster, isSeries = true))
+                            list.add(VodItem(id = id, title = name, posterUrl = poster, categoryId = catId, isSeries = true))
                             index++
                         }
                         reader.endArray()
@@ -169,7 +223,6 @@ class XtreamRepository(baseUrl: String) {
                 }
                 Result.success(list)
             } catch (e: Exception) {
-                e.printStackTrace()
                 Result.failure(e)
             }
         }
