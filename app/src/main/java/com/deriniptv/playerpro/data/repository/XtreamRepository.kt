@@ -296,38 +296,62 @@ class XtreamRepository(baseUrl: String) {
             }
         }
 
-        suspend fun fetchSeries(username: String, password: String): Result<List<VodItem>> =
+            suspend fun fetchSeriesEpisodes(username: String, password: String, seriesId: Int): Result<List<EpisodeItem>> =
         withContext(Dispatchers.IO) {
             try {
-                val body = api.getSeries(username, password)
-                val list = ArrayList<VodItem>(1000)
+                val body = api.getSeriesInfo(username, password, seriesId)
+                val list = mutableListOf<EpisodeItem>()
                 body.byteStream().use { stream ->
                     val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
                     reader.isLenient = true
-                    if (reader.peek() == JsonToken.BEGIN_ARRAY) {
-                        reader.beginArray()
-                        var index = 1
+                    if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                        reader.beginObject()
                         while (reader.hasNext()) {
-                            var id = index
-                            var name = ""
-                            var poster = ""
-                            var catId = ""
-                            reader.beginObject()
-                            while (reader.hasNext()) {
-                                when (reader.nextName()) {
-                                    "series_id" -> id = reader.nextIntSafe(index)
-                                    "name" -> name = reader.nextStringSafe()
-                                    "cover" -> poster = reader.nextStringSafe()
-                                    "category_id" -> catId = reader.nextStringSafe()
-                                    else -> reader.skipValue()
+                            if (reader.nextName() == "episodes" && reader.peek() == JsonToken.BEGIN_OBJECT) {
+                                reader.beginObject()
+                                while (reader.hasNext()) {
+                                    val seasonKey = reader.nextName().toIntOrNull() ?: 1
+                                    if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                                        reader.beginArray()
+                                        while (reader.hasNext()) {
+                                            var epId = 0
+                                            var epNum = 1
+                                            var epTitle = ""
+                                            var ext = "mp4"
+                                            reader.beginObject()
+                                            while (reader.hasNext()) {
+                                                when (reader.nextName()) {
+                                                    "id" -> epId = reader.nextIntSafe(0)
+                                                    "episode_num" -> epNum = reader.nextIntSafe(1)
+                                                    "title" -> epTitle = reader.nextStringSafe()
+                                                    "container_extension" -> ext = reader.nextStringSafe().ifBlank { "mp4" }
+                                                    else -> reader.skipValue()
+                                                }
+                                            }
+                                            reader.endObject()
+                                            if (epId > 0) {
+                                                list.add(
+                                                    EpisodeItem(
+                                                        id = epId,
+                                                        season = seasonKey,
+                                                        episodeNum = epNum,
+                                                        title = epTitle.ifBlank { "Sezon $seasonKey - Bölüm $epNum" },
+                                                        extension = ext
+                                                    )
+                                                )
+                                            }
+                                        }
+                                        reader.endArray()
+                                    } else {
+                                        reader.skipValue()
+                                    }
                                 }
+                                reader.endObject()
+                            } else {
+                                reader.skipValue()
                             }
-                            reader.endObject()
-                            if (name.isBlank()) name = "Dizi $index"
-                            list.add(VodItem(id = id, title = name, posterUrl = poster, categoryId = catId, isSeries = true))
-                            index++
                         }
-                        reader.endArray()
+                        reader.endObject()
                     }
                 }
                 Result.success(list)
@@ -335,4 +359,3 @@ class XtreamRepository(baseUrl: String) {
                 Result.failure(e)
             }
         }
-}
