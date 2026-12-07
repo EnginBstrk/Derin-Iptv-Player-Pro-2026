@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deriniptv.playerpro.data.repository.CategoryItem
@@ -27,6 +28,7 @@ import com.deriniptv.playerpro.ui.theme.MainBackgroundGradient
 import com.deriniptv.playerpro.ui.vod.VodItem
 import com.deriniptv.playerpro.ui.vod.VodScreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -50,12 +52,14 @@ class MainActivity : ComponentActivity() {
             var liveChannels by remember { mutableStateOf<List<ChannelItem>>(emptyList()) }
             var movies by remember { mutableStateOf<List<VodItem>>(emptyList()) }
             var series by remember { mutableStateOf<List<VodItem>>(emptyList()) }
+
             var isLoading by remember { mutableStateOf(false) }
-            var loadingStatus by remember { mutableStateOf("İçerikler hazırlanıyor...") }
+            var statusMessage by remember { mutableStateOf("") }
 
             LaunchedEffect(serverUrl, username, password) {
                 if (serverUrl.isNotBlank() && username.isNotBlank()) {
                     isLoading = true
+                    statusMessage = "Sunucuya bağlanılıyor..."
                     try {
                         var cleanUrl = serverUrl.trim()
                         if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
@@ -69,40 +73,49 @@ class MainActivity : ComponentActivity() {
                         val u = username.trim()
                         val p = password.trim()
 
-                        loadingStatus = "Kategoriler yükleniyor..."
-                        withContext(Dispatchers.IO) { repo.fetchLiveCategories(u, p) }.onSuccess { liveCategories = it }
-                        withContext(Dispatchers.IO) { repo.fetchVodCategories(u, p) }.onSuccess { vodCategories = it }
-                        withContext(Dispatchers.IO) { repo.fetchSeriesCategories(u, p) }.onSuccess { seriesCategories = it }
+                        // 1. Önce Canlı TV Kategorileri ve Kanalları
+                        withContext(Dispatchers.IO) { repo.fetchLiveCategories(u, p) }
+                            .onSuccess { liveCategories = it }
+                            .onFailure { statusMessage = "Kategori Hatası: ${it.message}" }
 
-                        loadingStatus = "Canlı TV kanalları yükleniyor..."
-                        withContext(Dispatchers.IO) { repo.fetchLiveChannels(u, p) }.onSuccess { liveChannels = it }
+                        delay(300) // Sunucu hız sınırına takılmamak için kısa bekleme
 
-                        loadingStatus = "Filmler yükleniyor..."
-                        withContext(Dispatchers.IO) { repo.fetchMovies(u, p) }.onSuccess { movies = it }
+                        withContext(Dispatchers.IO) { repo.fetchLiveChannels(u, p) }
+                            .onSuccess {
+                                liveChannels = it
+                                statusMessage = "${it.size} kanal yüklendi"
+                            }
+                            .onFailure { statusMessage = "Kanal Hatası: ${it.message}" }
 
-                        loadingStatus = "Diziler yükleniyor..."
-                        withContext(Dispatchers.IO) { repo.fetchSeries(u, p) }.onSuccess { series = it }
+                        delay(300)
+                        // 2. Filmler ve Kategorileri
+                        withContext(Dispatchers.IO) { repo.fetchVodCategories(u, p) }
+                            .onSuccess { vodCategories = it }
+                        delay(300)
+                        withContext(Dispatchers.IO) { repo.fetchMovies(u, p) }
+                            .onSuccess { movies = it }
 
+                        delay(300)
+
+                        // 3. Diziler ve Kategorileri
+                        withContext(Dispatchers.IO) { repo.fetchSeriesCategories(u, p) }
+                            .onSuccess { seriesCategories = it }
+                        delay(300)
+                        withContext(Dispatchers.IO) { repo.fetchSeries(u, p) }
+                            .onSuccess { series = it }
+
+                        if (liveChannels.isNotEmpty()) {
+                            statusMessage = "Hazır: ${liveChannels.size} Kanal • ${movies.size} Film • ${series.size} Dizi"
+                        }
                     } catch (e: Exception) {
-                        e.printStackTrace()
+                        statusMessage = "Bağlantı Hatası: ${e.localizedMessage ?: e.message}"
                     } finally {
                         isLoading = false
                     }
                 }
             }
 
-            if (isLoading && currentScreen != "HOME" && currentScreen != "LOGIN") {
-                Box(
-                    modifier = Modifier.fillMaxSize().background(MainBackgroundGradient),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = AquaAccent)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(loadingStatus, color = Color.White, fontSize = 18.sp)
-                    }
-                }
-            } else {
+            Box(modifier = Modifier.fillMaxSize()) {
                 when (currentScreen) {
                     "LOGIN" -> LoginScreen(
                         onLoginSuccess = { url, user, pass ->
@@ -154,11 +167,34 @@ class MainActivity : ComponentActivity() {
                         categories = emptyList(),
                         onBack = { currentScreen = "HOME" }
                     )
-                                       "SETTINGS" -> {
+                    "SETTINGS" -> {
                         BackHandler { currentScreen = "HOME" }
                         SettingsScreen(
                             onEditLogin = { currentScreen = "LOGIN" },
                             onBack = { currentScreen = "HOME" }
+                        )
+                    }
+                }
+
+                // Alt kısımda yükleme durumu veya hata mesajı göstergesi
+                if (statusMessage.isNotEmpty() && currentScreen == "HOME") {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 14.dp)
+                            .background(Color(0xCC0A1120))
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (isLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = AquaAccent, strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = statusMessage,
+                            color = if (statusMessage.contains("Hatası")) Color(0xFFF87171) else AquaAccent,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
