@@ -1,5 +1,6 @@
 package com.deriniptv.playerpro.ui.livetv
 
+import android.content.Context
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -31,9 +33,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.deriniptv.playerpro.data.repository.CatchupProgram
 import com.deriniptv.playerpro.data.repository.CategoryItem
+import com.deriniptv.playerpro.data.repository.XtreamRepository
 import com.deriniptv.playerpro.ui.components.DrawerMenuItem
 import com.deriniptv.playerpro.ui.components.PlayerRightDrawer
+import kotlinx.coroutines.launch
 
 data class ChannelItem(
     val streamId: Int = 0,
@@ -60,30 +65,46 @@ fun LiveTvScreen(
     serverUrl: String = "",
     username: String = "",
     password: String = "",
+    onlyCatchupChannels: Boolean = false,
     onBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE) }
+    val catchupEnabled = remember { prefs.getBoolean("catchup_enabled", true) }
+    val showCatchupBadge = remember { prefs.getBoolean("catchup_badge", true) }
+
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    val scope = rememberCoroutineScope()
 
     var selectedCategoryId by remember { mutableStateOf("ALL") }
     var searchQuery by remember { mutableStateOf("") }
 
-    val filteredChannels = remember(channels, selectedCategoryId, searchQuery) {
-        channels.filter { ch ->
+    val baseChannels = remember(channels, onlyCatchupChannels) {
+        if (onlyCatchupChannels) channels.filter { it.hasCatchup } else channels
+    }
+
+    val filteredChannels = remember(baseChannels, selectedCategoryId, searchQuery) {
+        baseChannels.filter { ch ->
             val matchesCat = selectedCategoryId == "ALL" || ch.categoryId == selectedCategoryId
             val matchesSearch = searchQuery.isBlank() || ch.name.contains(searchQuery.trim(), ignoreCase = true)
             matchesCat && matchesSearch
         }
     }
 
-    var selectedChannel by remember { mutableStateOf(channels.firstOrNull()) }
+    var selectedChannel by remember { mutableStateOf(baseChannels.firstOrNull()) }
     var isFullscreen by remember { mutableStateOf(false) }
     var showRightDrawer by remember { mutableStateOf(false) }
 
-    LaunchedEffect(channels) {
-        if (selectedChannel == null && channels.isNotEmpty()) {
-            selectedChannel = channels.first()
+    // Catch-Up Arşiv Paneli Durumları
+    var showCatchupPanel by remember { mutableStateOf(onlyCatchupChannels) }
+    var catchupPrograms by remember { mutableStateOf<List<CatchupProgram>>(emptyList()) }
+    var isLoadingCatchup by remember { mutableStateOf(false) }
+    var activeCatchupTitle by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(baseChannels) {
+        if (selectedChannel == null && baseChannels.isNotEmpty()) {
+            selectedChannel = baseChannels.first()
         }
     }
 
@@ -93,9 +114,11 @@ fun LiveTvScreen(
         }
     }
 
+    // Canlı Yayın Başlatma
     LaunchedEffect(selectedChannel, serverUrl, username, password) {
         selectedChannel?.let { ch ->
             if (serverUrl.isNotBlank() && ch.streamId > 0) {
+                activeCatchupTitle = null
                 val baseUrl = serverUrl.trimEnd('/')
                 val streamUrl = "$baseUrl/live/$username/$password/${ch.streamId}.m3u8"
                 exoPlayer.setMediaItem(MediaItem.fromUri(streamUrl))
@@ -105,18 +128,48 @@ fun LiveTvScreen(
         }
     }
 
+    // Catch-Up Program Listesini Yükleme
+    fun loadCatchupForSelected() {
+        val ch = selectedChannel ?: return
+        if (serverUrl.isBlank() || ch.streamId <= 0) return
+        showCatchupPanel = true
+        isLoadingCatchup = true
+        scope.launch {
+            var cleanUrl = serverUrl.trim()
+            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+            if (!cleanUrl.endsWith("/")) cleanUrl = "$cleanUrl/"
+            val repo = XtreamRepository(cleanUrl)
+            repo.fetchCatchupPrograms(username.trim(), password.trim(), ch.streamId)
+                .onSuccess { catchupPrograms = it }
+                .onFailure { catchupPrograms = emptyList() }
+            isLoadingCatchup = false
+        }
+    }
+
+    // Seçilen Geçmiş Programı Oynatma (Timeshift)
+    fun playCatchupProgram(prog: CatchupProgram) {
+        val ch = selectedChannel ?: return
+        val baseUrl = serverUrl.trimEnd('/')
+        val timeshiftUrl = "$baseUrl/timeshift/$username/$password/${prog.durationMinutes}/${prog.timeshiftStart}/${ch.streamId}.m3u8"
+        activeCatchupTitle = "⏪ ARŞİV: ${prog.title} (${prog.startFormatted})"
+        exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
+        showCatchupPanel = false
+    }
+
     DisposableEffect(Unit) {
         onDispose { exoPlayer.release() }
     }
 
     BackHandler {
         when {
+            showCatchupPanel -> showCatchupPanel = false
             showRightDrawer -> showRightDrawer = false
             isFullscreen -> isFullscreen = false
             else -> onBack()
         }
     }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -125,7 +178,7 @@ fun LiveTvScreen(
                 if (keyEvent.type == KeyEventType.KeyDown) {
                     when (keyEvent.key) {
                         Key.DirectionRight -> {
-                            if (!showRightDrawer) {
+                            if (!showRightDrawer && !showCatchupPanel) {
                                 showRightDrawer = true
                                 true
                             } else false
@@ -169,7 +222,7 @@ fun LiveTvScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
+                    placeholder = { Text(if (onlyCatchupChannels) "Catch-Up kanalı ara..." else "Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(10.dp),
@@ -216,20 +269,26 @@ fun LiveTvScreen(
                                     .fillMaxWidth()
                                     .padding(vertical = 3.dp)
                                     .background(if (isSelected) Color(0xFF1E3A8A) else CardDarkBlue, RoundedCornerShape(8.dp))
-                                    .clickable { selectedChannel = channel }
+                                    .clickable {
+                                        selectedChannel = channel
+                                        if (onlyCatchupChannels || channel.hasCatchup) loadCatchupForSelected()
+                                    }
                                     .padding(horizontal = 10.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(channel.number.toString(), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(30.dp))
                                 AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(26.dp).padding(end = 6.dp))
-                                Text(channel.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(channel.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                if (catchupEnabled && showCatchupBadge && channel.hasCatchup) {
+                                    Text("⏪", fontSize = 12.sp)
+                                }
                             }
                         }
                     }
                 }
             }
+        } else {
             Row(modifier = Modifier.fillMaxSize().padding(14.dp)) {
-                // 1. Sütun: Kategoriler
                 if (categories.isNotEmpty()) {
                     LazyColumn(
                         modifier = Modifier
@@ -253,31 +312,19 @@ fun LiveTvScreen(
                                         },
                                         RoundedCornerShape(8.dp)
                                     )
-                                    .border(
-                                        width = if (isFocused) 1.5.dp else 0.dp,
-                                        color = if (isFocused) AquaAccent else Color.Transparent,
-                                        shape = RoundedCornerShape(8.dp)
-                                    )
+                                    .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
                                     .onFocusChanged { isFocused = it.isFocused }
                                     .focusable()
                                     .clickable { selectedCategoryId = cat.id }
                                     .padding(horizontal = 10.dp, vertical = 10.dp)
                             ) {
-                                Text(
-                                    text = cat.name,
-                                    color = if (isSelected || isFocused) Color.White else TextSecondary,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Text(cat.name, color = if (isSelected || isFocused) Color.White else TextSecondary, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                 }
 
-                // 2. Sütun: Arama Kutusu + Kanallar
                 Column(
                     modifier = Modifier
                         .weight(0.34f)
@@ -288,7 +335,7 @@ fun LiveTvScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Kanal ara...", color = TextSecondary, fontSize = 12.sp) },
+                        placeholder = { Text(if (onlyCatchupChannels) "Catch-Up kanalı ara..." else "Kanal ara...", color = TextSecondary, fontSize = 12.sp) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(8.dp),
@@ -305,135 +352,3 @@ fun LiveTvScreen(
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
                         items(filteredChannels) { channel ->
                             var isFocused by remember { mutableStateOf(false) }
-                            val isSelected = selectedChannel == channel
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 3.dp)
-                                    .background(
-                                        when {
-                                            isFocused -> AquaAccent.copy(alpha = 0.25f)
-                                            isSelected -> Color(0xFF1E3A8A)
-                                            else -> Color.Transparent
-                                        },
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .border(
-                                        width = if (isFocused) 1.5.dp else 0.dp,
-                                        color = if (isFocused) AquaAccent else Color.Transparent,
-                                        shape = RoundedCornerShape(8.dp)
-                                    )
-                                    .onFocusChanged { isFocused = it.isFocused }
-                                    .focusable()
-                                    .clickable {
-                                        if (selectedChannel == channel) isFullscreen = true
-                                        else selectedChannel = channel
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(channel.number.toString(), color = if (isFocused) Color.White else TextSecondary, fontSize = 14.sp, modifier = Modifier.width(34.dp))
-                                AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(30.dp).padding(end = 8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(channel.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(channel.currentProgram, color = if (isFocused) Color(0xFFE0F2FE) else TextSecondary, fontSize = 11.sp, maxLines = 1)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                // 3. Sütun: Önizleme Ekranı & Rehber
-                Column(modifier = Modifier.weight(0.44f).fillMaxHeight()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(0.54f)
-                            .background(Color.Black, RoundedCornerShape(12.dp))
-                            .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
-                    ) {
-                        AndroidView(
-                            factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(0.46f)
-                            .background(CardDarkBlue, RoundedCornerShape(12.dp))
-                            .padding(14.dp)
-                    ) {
-                        Text(selectedChannel?.name ?: "", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        LinearProgressIndicator(progress = { 0.45f }, modifier = Modifier.fillMaxWidth().height(4.dp), color = AquaAccent, trackColor = Color(0xFF1E293B))
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text("REHBER", color = AquaAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text("Şimdi: ${selectedChannel?.currentProgram}", color = Color.White, fontSize = 13.sp, maxLines = 1)
-                        Text("Sonra: ${selectedChannel?.nextProgram}", color = TextSecondary, fontSize = 13.sp, maxLines = 1)
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text("Menü için SAĞ OK veya ☰ Seçenekler ►", color = TextSecondary, fontSize = 11.sp)
-                    }
-                }
-            }
-        }
-
-        if (!showRightDrawer) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(16.dp)
-                    .background(Color(0xCC0F172A), RoundedCornerShape(8.dp))
-                    .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(8.dp))
-                    .clickable { showRightDrawer = true }
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = if (isFullscreen) "☰ Menü / Çıkış" else "☰ Seçenekler",
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-
-                if (showRightDrawer) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0x88000000))
-                    .clickable { showRightDrawer = false },
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                PlayerRightDrawer(
-                    headerTitle = selectedChannel?.name ?: "Kanal Seçenekleri",
-                    headerSubtitle = "Kanal ${selectedChannel?.number ?: 0} • Derin İptv Pro",
-                    items = listOf(
-                        DrawerMenuItem.FULLSCREEN, DrawerMenuItem.RELOAD_STREAM, DrawerMenuItem.AUDIO_TRACK,
-                        DrawerMenuItem.SUBTITLES, DrawerMenuItem.CATCHUP_GUIDE, DrawerMenuItem.ADD_FAVORITE,
-                        DrawerMenuItem.CHANGE_CHANNEL_NO, DrawerMenuItem.LOCK_PIN
-                    ),
-                    onSelect = { item: DrawerMenuItem ->
-                        when (item) {
-                            DrawerMenuItem.FULLSCREEN -> {
-                                isFullscreen = !isFullscreen
-                                showRightDrawer = false
-                            }
-                            DrawerMenuItem.RELOAD_STREAM -> {
-                                exoPlayer.prepare()
-                                showRightDrawer = false
-                            }
-                            else -> {
-                                showRightDrawer = false
-                            }
-                        }
-                    }
-                )
-            }
-        }
-    }
-}
