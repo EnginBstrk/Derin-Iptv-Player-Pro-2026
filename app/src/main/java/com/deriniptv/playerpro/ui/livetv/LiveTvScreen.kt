@@ -198,6 +198,25 @@ fun LiveTvScreen(
                         DrawerMenuItem.SUBTITLES, DrawerMenuItem.CATCHUP_GUIDE, DrawerMenuItem.ADD_FAVORITE,
                         DrawerMenuItem.CHANGE_CHANNEL_NO, DrawerMenuItem.LOCK_PIN
                     ),
-                    onSelect = { item ->
+                                        onSelect = { item ->
                         when (item) {
-                            DrawerMenuItem.FULLSCREEN -> { isFullscreen = true; showRightDrawer = false }
+                            DrawerMenuItem.FULLSCREEN -> {
+                                isFullscreen = true
+                                showRightDrawer = false
+                            }
+                            DrawerMenuItem.RELOAD_STREAM -> {
+                                exoPlayer.prepare()
+                                showRightDrawer = false
+                            }
+                            else -> {
+                                showRightDrawer = false
+                            }
+                        }
+                    },
+                    onDismiss = { showRightDrawer = false }
+                )
+            }
+        }
+    }
+}
+
