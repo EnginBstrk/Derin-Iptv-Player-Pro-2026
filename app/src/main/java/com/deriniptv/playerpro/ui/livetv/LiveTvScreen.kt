@@ -452,16 +452,27 @@ private fun LandscapeLiveTvBody(
         }
     }
 
-    Spacer(modifier = Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(0.44f).fillMaxHeight()) {
-            Box(modifier = Modifier.fillMaxWidth().weight(0.54f).background(Color.Black, RoundedCornerShape(12.dp)).border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))) {
-                AndroidView(factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } }, modifier = Modifier.fillMaxSize())
+                    Text(activeCatchupTitle ?: "REHBER", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("Şimdi: ${selectedChannel?.currentProgram}", color = Color.White, fontSize = 13.sp, maxLines = 1)
+                Text("Sonra: ${selectedChannel?.nextProgram}", color = TextSecondary, fontSize = 13.sp, maxLines = 1)
+                Spacer(modifier = Modifier.weight(1f))
+                if (catchupEnabled && selectedChannel?.hasCatchup == true) {
+                    Box(
+                        modifier = Modifier
+                            .background(Color(0xFF1E3A8A), RoundedCornerShape(8.dp))
+                            .border(1.dp, AquaAccent, RoundedCornerShape(8.dp))
+                            .clickable { onOpenCatchup() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text("⏪ Geçmiş Yayınları İzle (Catch-Up)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
-            Spacer(modifier = Modifier.height(12.dp))
-                    Text("⏪ Geçmiş Yayınları İzle (Catch-Up)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                       }
-        
+        }
+    }
+}
+
 @Composable
 private fun CatchupOverlayDialog(
     channelName: String,
@@ -533,5 +544,4 @@ private fun CatchupOverlayDialog(
             }
         }
     }
-}
 }
