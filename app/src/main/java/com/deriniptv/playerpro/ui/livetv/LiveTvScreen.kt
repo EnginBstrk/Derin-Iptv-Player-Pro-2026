@@ -452,11 +452,11 @@ private fun LandscapeLiveTvBody(
         }
     }
 
-                    Text(activeCatchupTitle ?: "REHBER", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(activeCatchupTitle ?: "REHBER", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text("Şimdi: ${selectedChannel?.currentProgram}", color = Color.White, fontSize = 13.sp, maxLines = 1)
                 Text("Sonra: ${selectedChannel?.nextProgram}", color = TextSecondary, fontSize = 13.sp, maxLines = 1)
-                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.height(10.dp))
                 if (catchupEnabled && selectedChannel?.hasCatchup == true) {
                     Box(
                         modifier = Modifier
