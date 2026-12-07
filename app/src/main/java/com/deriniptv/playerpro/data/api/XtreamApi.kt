@@ -6,13 +6,12 @@ import retrofit2.http.Query
 import retrofit2.http.Streaming
 
 interface XtreamApi {
-        @Streaming
+    @Streaming
     @GET("player_api.php")
-    suspend fun getSeriesInfo(
+    suspend fun getLiveCategories(
         @Query("username") user: String,
         @Query("password") pass: String,
-        @Query("series_id") seriesId: Int,
-        @Query("action") action: String = "get_series_info"
+        @Query("action") action: String = "get_live_categories"
     ): ResponseBody
 
     @Streaming
@@ -62,5 +61,14 @@ interface XtreamApi {
         @Query("password") pass: String,
         @Query("stream_id") streamId: Int,
         @Query("action") action: String = "get_simple_data_table"
+    ): ResponseBody
+
+    @Streaming
+    @GET("player_api.php")
+    suspend fun getSeriesInfo(
+        @Query("username") user: String,
+        @Query("password") pass: String,
+        @Query("series_id") seriesId: Int,
+        @Query("action") action: String = "get_series_info"
     ): ResponseBody
 }
