@@ -188,7 +188,7 @@ fun LiveTvScreen(
             }
         }
 
-        if (showRightDrawer) {
+               if (showRightDrawer) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
                 PlayerRightDrawer(
                     headerTitle = selectedChannel?.name ?: "Kanal Seçenekleri",
@@ -198,7 +198,7 @@ fun LiveTvScreen(
                         DrawerMenuItem.SUBTITLES, DrawerMenuItem.CATCHUP_GUIDE, DrawerMenuItem.ADD_FAVORITE,
                         DrawerMenuItem.CHANGE_CHANNEL_NO, DrawerMenuItem.LOCK_PIN
                     ),
-                                        onSelect = { item ->
+                    onSelect = { item: DrawerMenuItem ->
                         when (item) {
                             DrawerMenuItem.FULLSCREEN -> {
                                 isFullscreen = true
@@ -213,10 +213,8 @@ fun LiveTvScreen(
                             }
                         }
                     }
-                    onDismiss = { showRightDrawer = false }
                 )
             }
         }
     }
 }
-
