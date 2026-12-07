@@ -1,30 +1,27 @@
 package com.deriniptv.playerpro.ui.vod
 
-import android.net.Uri
-import android.view.ViewGroup
-import android.widget.FrameLayout
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,17 +32,22 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
-import com.deriniptv.playerpro.ui.components.DrawerMenuItem
-import com.deriniptv.playerpro.ui.components.PlayerRightDrawer
-import com.deriniptv.playerpro.ui.theme.*
+import com.deriniptv.playerpro.data.repository.CategoryItem
 
 data class VodItem(
-    val id: Int,
-    val title: String,
-    val posterUrl: String,
+    val id: Int = 0,
+    val title: String = "",
+    val posterUrl: String = "",
     val extension: String = "mp4",
+    val categoryId: String = "",
     val isSeries: Boolean = false
 )
+
+private val BgDarkBlue = Color(0xFF0A1120)
+private val CardDarkBlue = Color(0xFF131E36)
+private val SidebarDarkBlue = Color(0xFF0F172A)
+private val AquaAccent = Color(0xFF00D2FF)
+private val TextSecondary = Color(0xFF94A3B8)
 
 @Composable
 fun VodScreen(
@@ -54,16 +56,19 @@ fun VodScreen(
     username: String,
     password: String,
     items: List<VodItem>,
+    categories: List<CategoryItem> = emptyList(),
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    var searchQuery by remember { mutableStateOf("") }
-    var playingItem by remember { mutableStateOf<VodItem?>(null) }
-    var showPlayerMenu by remember { mutableStateOf(false) }
+    val configuration = LocalConfiguration.current
+    val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
-    val filteredItems = remember(searchQuery, items) {
-        if (searchQuery.isBlank()) items
-        else items.filter { it.title.contains(searchQuery, ignoreCase = true) }
+    var selectedCategoryId by remember { mutableStateOf("ALL") }
+    var playingItem by remember { mutableStateOf<VodItem?>(null) }
+
+    val filteredItems = remember(items, selectedCategoryId) {
+        if (selectedCategoryId == "ALL") items
+        else items.filter { it.categoryId == selectedCategoryId }
     }
 
     val exoPlayer = remember {
@@ -72,11 +77,12 @@ fun VodScreen(
 
     LaunchedEffect(playingItem) {
         playingItem?.let { item ->
-            val type = if (item.isSeries) "series" else "movie"
-            val url = "$serverUrl/$type/$username/$password/${item.id}.${item.extension}"
-            exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(url)))
+            val baseUrl = serverUrl.trimEnd('/')
+            val typePath = if (item.isSeries) "series" else "movie"
+            val streamUrl = "$baseUrl/$typePath/$username/$password/${item.id}.${item.extension}"
+            exoPlayer.setMediaItem(MediaItem.fromUri(streamUrl))
             exoPlayer.prepare()
-            exoPlayer.play()
+            exoPlayer.playWhenReady = true
         }
     }
 
@@ -85,95 +91,137 @@ fun VodScreen(
     }
 
     BackHandler {
-        when {
-            showPlayerMenu -> showPlayerMenu = false
-            playingItem != null -> { exoPlayer.stop(); playingItem = null }
-            else -> onBack()
+        if (playingItem != null) {
+            exoPlayer.stop()
+            playingItem = null
+        } else {
+            onBack()
         }
     }
 
-    if (playingItem != null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
-                        showPlayerMenu = !showPlayerMenu
-                        true
-                    } else false
-                }
-        ) {
+    Box(modifier = Modifier.fillMaxSize().background(BgDarkBlue)) {
+        if (playingItem != null) {
             AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        player = exoPlayer
-                        useController = true
-                        layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                    }
-                },
+                factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = true } },
                 modifier = Modifier.fillMaxSize()
             )
-
-            if (showPlayerMenu) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-                    PlayerRightDrawer(
-                        headerTitle = playingItem?.title ?: "",
-                        headerSubtitle = "Derin İptv Player Pro 2026",
-                        items = listOf(
-                            DrawerMenuItem.AUDIO_TRACK, DrawerMenuItem.SUBTITLES, DrawerMenuItem.NEXT_EPISODE,
-                            DrawerMenuItem.RESTART, DrawerMenuItem.MARK_WATCHED, DrawerMenuItem.ASPECT_RATIO,
-                            DrawerMenuItem.SLEEP_TIMER, DrawerMenuItem.CHANGE_EPISODE
-                        ),
-                        onSelect = { action ->
-                            if (action == DrawerMenuItem.RESTART) { exoPlayer.seekTo(0); exoPlayer.play() }
-                            showPlayerMenu = false
-                        }
-                    )
-                }
-            }
-        }
-    } else {
-        Column(modifier = Modifier.fillMaxSize().background(MainBackgroundGradient).padding(24.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("İçerik ara...", color = TextSecondary) },
-                    singleLine = true,
-                    modifier = Modifier.width(300.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = AquaAccent)
-                )
-            }
-            Spacer(modifier = Modifier.height(20.dp))
-
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(5),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                items(filteredItems) { item ->
-                    var isFocused by remember { mutableStateOf(false) }
-                    Column(
+        } else {
+            Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                // Üst Başlık ve Geri Butonu
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
                         modifier = Modifier
-                            .scale(if (isFocused) 1.06f else 1.0f)
-                            .background(CardDarkBlue, RoundedCornerShape(12.dp))
-                            .border(if (isFocused) 2.dp else 1.dp, if (isFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(12.dp))
-                            .onFocusChanged { isFocused = it.isFocused }
-                            .focusable()
-                            .clickable { playingItem = item }
-                            .padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .background(CardDarkBlue, RoundedCornerShape(8.dp))
+                            .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(8.dp))
+                            .clickable { onBack() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        AsyncImage(
-                            model = item.posterUrl,
-                            contentDescription = item.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(8.dp))
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(item.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("◄ Geri", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("(${filteredItems.size})", color = AquaAccent, fontSize = 15.sp)
+                }
+                // SOL TARAFTA KATEGORİLER, SAĞ TARAFTA FİLM / DİZİ KARTLARI
+                Row(modifier = Modifier.fillMaxSize()) {
+                    // Sol Kategori Listesi
+                    if (categories.isNotEmpty()) {
+                        LazyColumn(
+                            modifier = Modifier
+                                .weight(if (isPortrait) 0.34f else 0.24f)
+                                .fillMaxHeight()
+                                .background(SidebarDarkBlue, RoundedCornerShape(10.dp))
+                                .padding(6.dp)
+                        ) {
+                            items(categories) { cat ->
+                                var isFocused by remember { mutableStateOf(false) }
+                                val isSelected = selectedCategoryId == cat.id
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 3.dp)
+                                        .background(
+                                            when {
+                                                isFocused -> AquaAccent.copy(alpha = 0.25f)
+                                                isSelected -> Color(0xFF1E3A8A)
+                                                else -> Color.Transparent
+                                            },
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .border(
+                                            width = if (isFocused) 1.5.dp else 0.dp,
+                                            color = if (isFocused) AquaAccent else Color.Transparent,
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .onFocusChanged { isFocused = it.isFocused }
+                                        .focusable()
+                                        .clickable { selectedCategoryId = cat.id }
+                                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = cat.name,
+                                        color = if (isSelected || isFocused) Color.White else TextSecondary,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                    }
+
+                    // Sağ İçerik Izgarası (Posterler)
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(if (isPortrait) 2 else 4),
+                        modifier = Modifier
+                            .weight(if (categories.isNotEmpty()) (if (isPortrait) 0.66f else 0.76f) else 1f)
+                            .fillMaxHeight(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(filteredItems) { item ->
+                            var isFocused by remember { mutableStateOf(false) }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(CardDarkBlue, RoundedCornerShape(10.dp))
+                                    .border(
+                                        width = if (isFocused) 2.dp else 1.dp,
+                                        color = if (isFocused) AquaAccent else Color(0xFF1E293B),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    .onFocusChanged { isFocused = it.isFocused }
+                                    .focusable()
+                                    .clickable { playingItem = item }
+                                    .padding(6.dp)
+                            ) {
+                                AsyncImage(
+                                    model = item.posterUrl,
+                                    contentDescription = item.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(145.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFF090D16))
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = item.title,
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
