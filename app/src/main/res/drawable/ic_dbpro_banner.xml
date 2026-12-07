@@ -7,24 +7,32 @@
     <path
         android:fillColor="#0B132B"
         android:pathData="M0,0h320v180h-320z" />
-    <!-- Alt Mavi Şerit -->
+    <!-- Alt Turkuaz Çizgi -->
     <path
         android:fillColor="#00B4D8"
         android:pathData="M0,168h320v12h-320z" />
-    <!-- Play İkonu (Sol Taraf) -->
+    <!-- Sol Play İkonu -->
     <path
         android:fillColor="#00B4D8"
-        android:pathData="M65,60 L65,120 L115,90 Z" />
+        android:pathData="M42,62 L42,118 L86,90 Z" />
     <!-- D Harfi -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M130,65 h18 c14,0 22,10 22,25 s-8,25 -22,25 h-18 z M140,75 v30 h7 c8,0 13,-5 13,-15 s-5,-15 -13,-15 z" />
+        android:pathData="M100,66 h16 c13,0 20,9 20,24 s-7,24 -20,24 h-16 z M109,75 v30 h6 c7,0 12,-5 12,-15 s-5,-15 -12,-15 z" />
     <!-- B Harfi -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M178,65 h20 c10,0 16,5 16,13 c0,6 -4,10 -9,11 c6,1 10,6 10,12 c0,9 -7,14 -17,14 h-20 z M188,74 v11 h9 c4,0 7,-2 7,-5.5 c0,-3.5 -3,-5.5 -7,-5.5 z M188,93 v13 h10 c5,0 8,-2.5 8,-6.5 c0,-4 -3,-6.5 -8,-6.5 z" />
-    <!-- PRO Vurgusu (Turkuaz Kutu) -->
+        android:pathData="M144,66 h18 c9,0 15,4 15,12 c0,5 -3,9 -8,10 c6,1 9,5 9,11 c0,8 -6,13 -16,13 h-18 z M153,74 v10 h8 c4,0 6,-2 6,-5 c0,-3 -2,-5 -6,-5 z M153,92 v12 h9 c4,0 7,-2 7,-6 c0,-4 -3,-6 -7,-6 z" />
+    <!-- P Harfi -->
     <path
         android:fillColor="#00B4D8"
-        android:pathData="M222,68 h48 v22 h-48 z" />
+        android:pathData="M188,66 h17 c9,0 15,5 15,14 s-6,14 -15,14 h-8 v20 h-9 z M197,74 v12 h7 c4,0 7,-2 7,-6 s-3,-6 -7,-6 z" />
+    <!-- R Harfi -->
+    <path
+        android:fillColor="#00B4D8"
+        android:pathData="M226,66 h17 c9,0 15,5 15,13 c0,6 -4,11 -10,13 l11,22 h-10 l-10,-20 h-4 v20 h-9 z M235,74 v12 h7 c4,0 7,-2 7,-6 s-3,-6 -7,-6 z" />
+    <!-- O Harfi -->
+    <path
+        android:fillColor="#00B4D8"
+        android:pathData="M280,65 c13,0 22,10 22,25 s-9,25 -22,25 s-22,-10 -22,-25 s9,-25 22,-25 z M280,74 c-8,0 -13,6 -13,16 s5,16 13,16 s13,-6 13,-16 s-5,-16 -13,-16 z" />
 </vector>
