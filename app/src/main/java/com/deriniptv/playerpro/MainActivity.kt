@@ -129,6 +129,71 @@ class MainActivity : ComponentActivity() {
                         onNavigateLiveTv = { currentScreen = "LIVE_TV" },
                         onNavigateMovies = { currentScreen = "MOVIES" },
                         onNavigateSeries = { currentScreen = "SERIES" },
+                        onNavigateCatchup = { currentScreen = "CATCHUP" },
+                        onNavigateSearch = { currentScreen = "SEARCH" },
+                        onNavigateSettings = { currentScreen = "SETTINGS" }
+                    )
+                    "LIVE_TV" -> LiveTvScreen(
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        channels = liveChannels,
+                        categories = liveCategories,
+                        onlyCatchupChannels = false,
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "CATCHUP" -> LiveTvScreen(
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        channels = liveChannels,
+                        categories = liveCategories,
+                        onlyCatchupChannels = true,
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "MOVIES" -> VodScreen(
+                        title = "Filmler",
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        items = movies,
+                        categories = vodCategories,
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "SERIES" -> VodScreen(
+                        title = "Diziler",
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        items = series,
+                        categories = seriesCategories,
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "SEARCH" -> VodScreen(
+                        title = "Genel Arama",
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        items = movies + series,
+                        categories = emptyList(),
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "SETTINGS" -> {
+                        BackHandler { currentScreen = "HOME" }
+                        SettingsScreen(
+                            onEditLogin = { currentScreen = "LOGIN" },
+                            onBack = { currentScreen = "HOME" }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+                    "HOME" -> HomeScreen(
+                        onNavigateLiveTv = { currentScreen = "LIVE_TV" },
+                        onNavigateMovies = { currentScreen = "MOVIES" },
+                        onNavigateSeries = { currentScreen = "SERIES" },
                         onNavigateSearch = { currentScreen = "SEARCH" },
                         onNavigateSettings = { currentScreen = "SETTINGS" }
                     )
