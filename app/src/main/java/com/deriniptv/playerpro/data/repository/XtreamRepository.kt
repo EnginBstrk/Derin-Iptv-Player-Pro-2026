@@ -260,49 +260,7 @@ class XtreamRepository(baseUrl: String) {
             }
         }
 
-    suspend fun fetchMovies(username: String, password: String): Result<List<VodItem>> =
-        withContext(Dispatchers.IO) {
-            try {
-                val body = api.getVodStreams(username, password)
-                val list = ArrayList<VodItem>(2000)
-                body.byteStream().use { stream ->
-                    val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
-                    reader.isLenient = true
-                    if (reader.peek() == JsonToken.BEGIN_ARRAY) {
-                        reader.beginArray()
-                        var index = 1
-                        while (reader.hasNext()) {
-                            var id = index
-                            var name = ""
-                            var poster = ""
-                            var ext = "mp4"
-                            var catId = ""
-                            reader.beginObject()
-                            while (reader.hasNext()) {
-                                when (reader.nextName()) {
-                                    "stream_id" -> id = reader.nextIntSafe(index)
-                                    "name" -> name = reader.nextStringSafe()
-                                    "stream_icon" -> poster = reader.nextStringSafe()
-                                    "container_extension" -> ext = reader.nextStringSafe().ifBlank { "mp4" }
-                                    "category_id" -> catId = reader.nextStringSafe()
-                                    else -> reader.skipValue()
-                                }
-                            }
-                            reader.endObject()
-                            if (name.isBlank()) name = "Film $index"
-                            list.add(VodItem(id = id, title = name, posterUrl = poster, extension = ext, categoryId = catId, isSeries = false))
-                            index++
-                        }
-                        reader.endArray()
-                    }
-                }
-                Result.success(list)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-
-    suspend fun fetchSeries(username: String, password: String): Result<List<VodItem>> =
+        suspend fun fetchSeries(username: String, password: String): Result<List<VodItem>> =
         withContext(Dispatchers.IO) {
             try {
                 val body = api.getSeries(username, password)
@@ -318,7 +276,6 @@ class XtreamRepository(baseUrl: String) {
                             var name = ""
                             var cover = ""
                             var catId = ""
-                            var rating = ""
                             reader.beginObject()
                             while (reader.hasNext()) {
                                 when (reader.nextName()) {
@@ -326,7 +283,6 @@ class XtreamRepository(baseUrl: String) {
                                     "name" -> name = reader.nextStringSafe()
                                     "cover" -> cover = reader.nextStringSafe()
                                     "category_id" -> catId = reader.nextStringSafe()
-                                    "rating" -> rating = reader.nextStringSafe()
                                     else -> reader.skipValue()
                                 }
                             }
@@ -334,12 +290,12 @@ class XtreamRepository(baseUrl: String) {
                             if (name.isBlank()) name = "Dizi $index"
                             list.add(
                                 VodItem(
-                                    streamId = id,
-                                    name = name,
+                                    id = id,
+                                    title = name,
                                     posterUrl = cover,
-                                    categoryId = catId,
                                     extension = "",
-                                    rating = rating
+                                    categoryId = catId,
+                                    isSeries = true
                                 )
                             )
                             index++
@@ -352,3 +308,72 @@ class XtreamRepository(baseUrl: String) {
                 Result.failure(e)
             }
         }
+
+    suspend fun fetchSeriesEpisodes(username: String, password: String, seriesId: Int): Result<List<EpisodeItem>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val body = api.getSeriesInfo(username, password, seriesId)
+                val episodes = mutableListOf<EpisodeItem>()
+                body.byteStream().use { stream ->
+                    val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
+                    reader.isLenient = true
+                    if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                        reader.beginObject()
+                        while (reader.hasNext()) {
+                            if (reader.nextName() == "episodes") {
+                                if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                                    reader.beginObject()
+                                    while (reader.hasNext()) {
+                                        val seasonKey = reader.nextName().toIntOrNull() ?: 1
+                                        if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                                            reader.beginArray()
+                                            while (reader.hasNext()) {
+                                                var id = 0
+                                                var epNum = 0
+                                                var title = ""
+                                                var ext = "mp4"
+                                                reader.beginObject()
+                                                while (reader.hasNext()) {
+                                                    when (reader.nextName()) {
+                                                        "id" -> id = reader.nextIntSafe(0)
+                                                        "episode_num" -> epNum = reader.nextIntSafe(0)
+                                                        "title" -> title = reader.nextStringSafe()
+                                                        "container_extension" -> ext = reader.nextStringSafe()
+                                                        else -> reader.skipValue()
+                                                    }
+                                                }
+                                                reader.endObject()
+                                                if (id > 0) {
+                                                    episodes.add(
+                                                        EpisodeItem(
+                                                            id = id,
+                                                            season = seasonKey,
+                                                            episodeNum = epNum,
+                                                            title = title.ifBlank { "Bölüm $epNum" },
+                                                            extension = ext.ifBlank { "mp4" }
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                            reader.endArray()
+                                        } else {
+                                            reader.skipValue()
+                                        }
+                                    }
+                                    reader.endObject()
+                                } else {
+                                    reader.skipValue()
+                                }
+                            } else {
+                                reader.skipValue()
+                            }
+                        }
+                        reader.endObject()
+                    }
+                }
+                Result.success(episodes)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+} 
