@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -64,11 +66,15 @@ fun VodScreen(
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
     var selectedCategoryId by remember { mutableStateOf("ALL") }
+    var searchQuery by remember { mutableStateOf("") }
     var playingItem by remember { mutableStateOf<VodItem?>(null) }
 
-    val filteredItems = remember(items, selectedCategoryId) {
-        if (selectedCategoryId == "ALL") items
-        else items.filter { it.categoryId == selectedCategoryId }
+    val filteredItems = remember(items, selectedCategoryId, searchQuery) {
+        items.filter { item ->
+            val matchesCat = selectedCategoryId == "ALL" || item.categoryId == selectedCategoryId
+            val matchesSearch = searchQuery.isBlank() || item.title.contains(searchQuery.trim(), ignoreCase = true)
+            matchesCat && matchesSearch
+        }
     }
 
     val exoPlayer = remember {
@@ -107,7 +113,7 @@ fun VodScreen(
             )
         } else {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-                // Üst Başlık ve Geri Butonu
+                // Üst Başlık, Geri Butonu ve Arama Çubuğu
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -117,18 +123,34 @@ fun VodScreen(
                             .background(CardDarkBlue, RoundedCornerShape(8.dp))
                             .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(8.dp))
                             .clickable { onBack() }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text("◄ Geri", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.width(12.dp))
-                    Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("(${filteredItems.size})", color = AquaAccent, fontSize = 15.sp)
+
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Ara...", color = TextSecondary, fontSize = 13.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = AquaAccent,
+                            unfocusedBorderColor = Color(0xFF2B3F66),
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedContainerColor = CardDarkBlue,
+                            unfocusedContainerColor = CardDarkBlue
+                        )
+                    )
                 }
+
                 // SOL TARAFTA KATEGORİLER, SAĞ TARAFTA FİLM / DİZİ KARTLARI
                 Row(modifier = Modifier.fillMaxSize()) {
-                    // Sol Kategori Listesi
                     if (categories.isNotEmpty()) {
                         LazyColumn(
                             modifier = Modifier
@@ -176,7 +198,6 @@ fun VodScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                     }
 
-                    // Sağ İçerik Izgarası (Posterler)
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(if (isPortrait) 2 else 4),
                         modifier = Modifier
@@ -185,7 +206,7 @@ fun VodScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(filteredItems) { item ->
+                        items(filteredItems.take(500)) { item ->
                             var isFocused by remember { mutableStateOf(false) }
                             Column(
                                 modifier = Modifier
