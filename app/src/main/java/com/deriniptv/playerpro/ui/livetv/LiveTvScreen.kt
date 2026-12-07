@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -63,9 +65,14 @@ fun LiveTvScreen(
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
     var selectedCategoryId by remember { mutableStateOf("ALL") }
-    val filteredChannels = remember(channels, selectedCategoryId) {
-        if (selectedCategoryId == "ALL") channels
-        else channels.filter { it.categoryId == selectedCategoryId }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredChannels = remember(channels, selectedCategoryId, searchQuery) {
+        channels.filter { ch ->
+            val matchesCat = selectedCategoryId == "ALL" || ch.categoryId == selectedCategoryId
+            val matchesSearch = searchQuery.isBlank() || ch.name.contains(searchQuery.trim(), ignoreCase = true)
+            matchesCat && matchesSearch
+        }
     }
 
     var selectedChannel by remember { mutableStateOf(channels.firstOrNull()) }
@@ -143,12 +150,11 @@ fun LiveTvScreen(
                 modifier = Modifier.fillMaxSize()
             )
         } else if (isPortrait) {
-            // TELEFON DİKEY MOD: Üstte Oynatıcı, Altta Sol Kategoriler + Sağ Kanallar
             Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(210.dp)
+                        .height(200.dp)
                         .background(Color.Black, RoundedCornerShape(12.dp))
                         .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
                 ) {
@@ -157,6 +163,23 @@ fun LiveTvScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AquaAccent,
+                        unfocusedBorderColor = Color(0xFF2B3F66),
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedContainerColor = CardDarkBlue,
+                        unfocusedContainerColor = CardDarkBlue
+                    )
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxSize()) {
                     if (categories.isNotEmpty()) {
@@ -203,8 +226,6 @@ fun LiveTvScreen(
                     }
                 }
             }
-        } else {
-            // MI STICK (TV) & TELEFON YATAY MOD: Sol Kategoriler | Orta Kanallar | Sağ Önizleme
             Row(modifier = Modifier.fillMaxSize().padding(14.dp)) {
                 // 1. Sütun: Kategoriler
                 if (categories.isNotEmpty()) {
@@ -254,48 +275,67 @@ fun LiveTvScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                 }
 
-                // 2. Sütun: Seçilen Kategorideki Kanallar
-                LazyColumn(
+                // 2. Sütun: Arama Kutusu + Kanallar
+                Column(
                     modifier = Modifier
                         .weight(0.34f)
                         .fillMaxHeight()
                         .background(CardDarkBlue, RoundedCornerShape(12.dp))
                         .padding(8.dp)
                 ) {
-                    items(filteredChannels) { channel ->
-                        var isFocused by remember { mutableStateOf(false) }
-                        val isSelected = selectedChannel == channel
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 3.dp)
-                                .background(
-                                    when {
-                                        isFocused -> AquaAccent.copy(alpha = 0.25f)
-                                        isSelected -> Color(0xFF1E3A8A)
-                                        else -> Color.Transparent
-                                    },
-                                    RoundedCornerShape(8.dp)
-                                )
-                                .border(
-                                    width = if (isFocused) 1.5.dp else 0.dp,
-                                    color = if (isFocused) AquaAccent else Color.Transparent,
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                                .onFocusChanged { isFocused = it.isFocused }
-                                .focusable()
-                                .clickable {
-                                    if (selectedChannel == channel) isFullscreen = true
-                                    else selectedChannel = channel
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Kanal ara...", color = TextSecondary, fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = AquaAccent,
+                            unfocusedBorderColor = Color(0xFF2B3F66),
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedContainerColor = SidebarDarkBlue,
+                            unfocusedContainerColor = SidebarDarkBlue
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        items(filteredChannels) { channel ->
+                            var isFocused by remember { mutableStateOf(false) }
+                            val isSelected = selectedChannel == channel
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 3.dp)
+                                    .background(
+                                        when {
+                                            isFocused -> AquaAccent.copy(alpha = 0.25f)
+                                            isSelected -> Color(0xFF1E3A8A)
+                                            else -> Color.Transparent
+                                        },
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .border(
+                                        width = if (isFocused) 1.5.dp else 0.dp,
+                                        color = if (isFocused) AquaAccent else Color.Transparent,
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .onFocusChanged { isFocused = it.isFocused }
+                                    .focusable()
+                                    .clickable {
+                                        if (selectedChannel == channel) isFullscreen = true
+                                        else selectedChannel = channel
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(channel.number.toString(), color = if (isFocused) Color.White else TextSecondary, fontSize = 14.sp, modifier = Modifier.width(34.dp))
+                                AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(30.dp).padding(end = 8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(channel.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(channel.currentProgram, color = if (isFocused) Color(0xFFE0F2FE) else TextSecondary, fontSize = 11.sp, maxLines = 1)
                                 }
-                                .padding(horizontal = 10.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(channel.number.toString(), color = if (isFocused) Color.White else TextSecondary, fontSize = 14.sp, modifier = Modifier.width(34.dp))
-                            AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(30.dp).padding(end = 8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(channel.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(channel.currentProgram, color = if (isFocused) Color(0xFFE0F2FE) else TextSecondary, fontSize = 11.sp, maxLines = 1)
                             }
                         }
                     }
@@ -359,39 +399,7 @@ fun LiveTvScreen(
             }
         }
 
-                if (showRightDrawer) {
+        if (showRightDrawer) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0x88000000))
-                    .clickable { showRightDrawer = false },
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                PlayerRightDrawer(
-                    headerTitle = selectedChannel?.name ?: "Kanal Seçenekleri",
-                    headerSubtitle = "Kanal ${selectedChannel?.number ?: 0} • Derin İptv Pro",
-                    items = listOf(
-                        DrawerMenuItem.FULLSCREEN, DrawerMenuItem.RELOAD_STREAM, DrawerMenuItem.AUDIO_TRACK,
-                        DrawerMenuItem.SUBTITLES, DrawerMenuItem.CATCHUP_GUIDE, DrawerMenuItem.ADD_FAVORITE,
-                        DrawerMenuItem.CHANGE_CHANNEL_NO, DrawerMenuItem.LOCK_PIN
-                    ),
-                    onSelect = { item: DrawerMenuItem ->
-                        when (item) {
-                            DrawerMenuItem.FULLSCREEN -> {
-                                isFullscreen = !isFullscreen
-                                showRightDrawer = false
-                            }
-                            DrawerMenuItem.RELOAD_STREAM -> {
-                                exoPlayer.prepare()
-                                showRightDrawer = false
-                            }
-                            else -> {
-                                showRightDrawer = false
-                            }
-                        }
-                    }
-                )
-            }
-        }
-    }
-}
