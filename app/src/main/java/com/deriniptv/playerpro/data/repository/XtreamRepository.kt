@@ -158,15 +158,15 @@ class XtreamRepository(baseUrl: String) {
                             }
                             reader.endObject()
                             if (name.isBlank()) name = "Kanal $index"
-                            list.add(
+                                                        list.add(
                                 ChannelItem(
                                     streamId = id,
                                     number = num,
                                     name = name,
                                     logoUrl = logo,
                                     categoryId = catId,
-                                    hasCatchup = tvArchive == 1,
-                                    catchupDays = archiveDuration
+                                    hasCatchup = (tvArchive == 1 || archiveDuration > 0),
+                                    catchupDays = if (archiveDuration > 0) archiveDuration else 7
                                 )
                             )
                             index++
