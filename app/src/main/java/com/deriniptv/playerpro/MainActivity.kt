@@ -1,3 +1,49 @@
+package com.deriniptv.playerpro
+
+import android.content.Context
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import com.deriniptv.playerpro.data.repository.CategoryItem
+import com.deriniptv.playerpro.data.repository.XtreamRepository
+import com.deriniptv.playerpro.ui.home.HomeScreen
+import com.deriniptv.playerpro.ui.livetv.ChannelItem
+import com.deriniptv.playerpro.ui.livetv.LiveTvScreen
+import com.deriniptv.playerpro.ui.login.LoginScreen
+import com.deriniptv.playerpro.ui.settings.SettingsScreen
+import com.deriniptv.playerpro.ui.vod.VodItem
+import com.deriniptv.playerpro.ui.vod.VodScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE)
+
+        setContent {
+            var serverUrl by remember { mutableStateOf(prefs.getString("server_url", "") ?: "") }
+            var username by remember { mutableStateOf(prefs.getString("username", "") ?: "") }
+            var password by remember { mutableStateOf(prefs.getString("password", "") ?: "") }
+
+            var currentScreen by remember {
+                mutableStateOf(if (serverUrl.isNotEmpty() && username.isNotEmpty()) "HOME" else "LOGIN")
+            }
+
+            var liveCategories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
+            var vodCategories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
+            var seriesCategories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
+
+            var liveChannels by remember { mutableStateOf<List<ChannelItem>>(emptyList()) }
+            var movies by remember { mutableStateOf<List<VodItem>>(emptyList()) }
+            var series by remember { mutableStateOf<List<VodItem>>(emptyList()) }
+
             LaunchedEffect(serverUrl, username, password) {
                 if (serverUrl.isNotBlank() && username.isNotBlank()) {
                     try {
@@ -13,16 +59,13 @@
                         val u = username.trim()
                         val p = password.trim()
 
-                        // 1. ÖNCE DOĞRUDAN CANLI KANALLARI ÇEK (Engellenmemek için ilk istek bu olmalı)
-                        val chResult = withContext(Dispatchers.IO) { repo.fetchLiveChannels(u, p) }
-                        chResult.onSuccess { liveChannels = it }
+                        withContext(Dispatchers.IO) { repo.fetchLiveChannels(u, p) }
+                            .onSuccess { liveChannels = it }
 
-                        // 2. Ardından Canlı TV Kategorilerini çek
                         delay(500)
                         withContext(Dispatchers.IO) { repo.fetchLiveCategories(u, p) }
                             .onSuccess { liveCategories = it }
 
-                        // 3. Filmler ve Kategorileri
                         delay(500)
                         withContext(Dispatchers.IO) { repo.fetchMovies(u, p) }
                             .onSuccess { movies = it }
@@ -30,16 +73,89 @@
                         withContext(Dispatchers.IO) { repo.fetchVodCategories(u, p) }
                             .onSuccess { vodCategories = it }
 
-                        // 4. Diziler ve Kategorileri
                         delay(500)
                         withContext(Dispatchers.IO) { repo.fetchSeries(u, p) }
                             .onSuccess { series = it }
                         delay(500)
                         withContext(Dispatchers.IO) { repo.fetchSeriesCategories(u, p) }
                             .onSuccess { seriesCategories = it }
-
                     } catch (e: Exception) {
                         e.printStackTrace()
                     }
                 }
             }
+            Box(modifier = Modifier.fillMaxSize()) {
+                when (currentScreen) {
+                    "LOGIN" -> LoginScreen(
+                        onLoginSuccess = { url, user, pass ->
+                            serverUrl = url
+                            username = user
+                            password = pass
+                            currentScreen = "HOME"
+                        }
+                    )
+                    "HOME" -> HomeScreen(
+                        onNavigateLiveTv = { currentScreen = "LIVE_TV" },
+                        onNavigateMovies = { currentScreen = "MOVIES" },
+                        onNavigateSeries = { currentScreen = "SERIES" },
+                        onNavigateCatchup = { currentScreen = "CATCHUP" },
+                        onNavigateSearch = { currentScreen = "SEARCH" },
+                        onNavigateSettings = { currentScreen = "SETTINGS" }
+                    )
+                    "LIVE_TV" -> LiveTvScreen(
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        channels = liveChannels,
+                        categories = liveCategories,
+                        onlyCatchupChannels = false,
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "CATCHUP" -> LiveTvScreen(
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        channels = liveChannels,
+                        categories = liveCategories,
+                        onlyCatchupChannels = true,
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "MOVIES" -> VodScreen(
+                        title = "Filmler",
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        items = movies,
+                        categories = vodCategories,
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "SERIES" -> VodScreen(
+                        title = "Diziler",
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        items = series,
+                        categories = seriesCategories,
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "SEARCH" -> VodScreen(
+                        title = "Genel Arama",
+                        serverUrl = serverUrl,
+                        username = username,
+                        password = password,
+                        items = movies + series,
+                        categories = emptyList(),
+                        onBack = { currentScreen = "HOME" }
+                    )
+                    "SETTINGS" -> {
+                        BackHandler { currentScreen = "HOME" }
+                        SettingsScreen(
+                            onEditLogin = { currentScreen = "LOGIN" },
+                            onBack = { currentScreen = "HOME" }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
