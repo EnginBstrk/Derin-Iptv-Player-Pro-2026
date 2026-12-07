@@ -87,19 +87,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            Box(modifier = Modifier.fillMaxSize()) {
-                            when (currentScreen) {
-                 "LOGIN" -> LoginScreen(
-                     onLoginSuccess = { url, user, pass ->
-                         serverUrl = url
-                         username = user
-                         password = pass
-                         currentScreen = "SPLASH"
-                     }
-                 )
-                 "SPLASH" -> SplashScreen(
-                     onFinished = { currentScreen = "HOME" }
-                 )
+                        Box(modifier = Modifier.fillMaxSize()) {
+                when (currentScreen) {
+                    "LOGIN" -> LoginScreen(
+                        onLoginSuccess = { url, user, pass ->
+                            serverUrl = url
+                            username = user
+                            password = pass
+                            currentScreen = "SPLASH"
+                        }
+                    )
+                    "SPLASH" -> SplashScreen(
+                        onFinished = { currentScreen = "HOME" }
                     )
                     "HOME" -> HomeScreen(
                         onNavigateLiveTv = { currentScreen = "LIVE_TV" },
