@@ -229,6 +229,60 @@ fun LiveTvScreen(
                             .background(Color(0xCC1E3A8A), RoundedCornerShape(8.dp))
                             .border(1.dp, AquaAccent, RoundedCornerShape(8.dp))
                             .clickable { loadCatchupForSelected() }
+  .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text("⏪ Catch-Up", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .background(Color(0xCC0F172A), RoundedCornerShape(8.dp))
+                        .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(8.dp))
+                        .clickable { showRightDrawer = true }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(if (isFullscreen) "☰ Menü / Çıkış" else "☰ Seçenekler", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        if (showCatchupPanel) {
+            CatchupOverlayDialog(
+                channelName = selectedChannel?.name ?: "",
+                isPortrait = isPortrait,
+                isLoading = isLoadingCatchup,
+                programs = catchupPrograms,
+                onPlay = { playCatchupProgram(it) },
+                onClose = { showCatchupPanel = false }
+            )
+        }
+
+        if (showRightDrawer) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color(0x88000000)).clickable { showRightDrawer = false },
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                PlayerRightDrawer(
+                    headerTitle = selectedChannel?.name ?: "Kanal Seçenekleri",
+                    headerSubtitle = "Kanal ${selectedChannel?.number ?: 0} • Derin İptv Pro",
+                    items = listOf(
+                        DrawerMenuItem.FULLSCREEN, DrawerMenuItem.RELOAD_STREAM, DrawerMenuItem.AUDIO_TRACK,
+                        DrawerMenuItem.SUBTITLES, DrawerMenuItem.CATCHUP_GUIDE, DrawerMenuItem.ADD_FAVORITE,
+                        DrawerMenuItem.CHANGE_CHANNEL_NO, DrawerMenuItem.LOCK_PIN
+                    ),
+                    onSelect = { item ->
+                        when (item) {
+                            DrawerMenuItem.FULLSCREEN -> { isFullscreen = !isFullscreen; showRightDrawer = false }
+                            DrawerMenuItem.RELOAD_STREAM -> { exoPlayer.prepare(); showRightDrawer = false }
+                            DrawerMenuItem.CATCHUP_GUIDE -> { showRightDrawer = false; loadCatchupForSelected() }
+                            else -> showRightDrawer = false
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
 @Composable
 private fun PortraitLiveTvBody(
     exoPlayer: ExoPlayer,
