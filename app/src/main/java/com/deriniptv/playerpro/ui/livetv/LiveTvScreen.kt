@@ -359,7 +359,7 @@ fun LiveTvScreen(
             }
         }
 
-        if (showRightDrawer) {
+                if (showRightDrawer) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -382,3 +382,16 @@ fun LiveTvScreen(
                                 showRightDrawer = false
                             }
                             DrawerMenuItem.RELOAD_STREAM -> {
+                                exoPlayer.prepare()
+                                showRightDrawer = false
+                            }
+                            else -> {
+                                showRightDrawer = false
+                            }
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
