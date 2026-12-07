@@ -457,6 +457,8 @@ fun LiveTvScreen(
                             }
                         }
                     }
+                         }
+                    }
                 )
             }
         }
