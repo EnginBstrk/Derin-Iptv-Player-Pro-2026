@@ -348,7 +348,117 @@ fun LiveTvScreen(
                             unfocusedContainerColor = SidebarDarkBlue
                         )
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        items(filteredChannels) { channel ->
-                            var isFocused by remember { mutableStateOf(false) }
+              // CATCH-UP GEÇMİŞ YAYIN LİSTESİ PENCERESİ
+        if (showCatchupPanel) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xCC000000))
+                    .clickable { showCatchupPanel = false },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth(if (isPortrait) 0.92f else 0.55f)
+                        .fillMaxHeight(0.82f)
+                        .background(CardDarkBlue, RoundedCornerShape(16.dp))
+                        .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
+                        .clickable(enabled = false) {}
+                        .padding(16.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "⏪ ${selectedChannel?.name ?: ""} - Geçmiş Yayınlar",
+                            color = AquaAccent,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Box(
+                            modifier = Modifier
+                                .background(SidebarDarkBlue, RoundedCornerShape(6.dp))
+                                .clickable { showCatchupPanel = false }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text("✕ Kapat", color = Color.White, fontSize = 13.sp)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    if (isLoadingCatchup) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AquaAccent)
+                        }
+                    } else if (catchupPrograms.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Bu kanal için kayıtlı geçmiş yayın bulunamadı.", color = TextSecondary, fontSize = 14.sp)
+                        }
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(catchupPrograms) { prog ->
+                                var isFocused by remember { mutableStateOf(false) }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(if (isFocused) Color(0xFF1E3A8A) else SidebarDarkBlue, RoundedCornerShape(8.dp))
+                                        .border(if (isFocused) 1.dp else 0.dp, AquaAccent, RoundedCornerShape(8.dp))
+                                        .onFocusChanged { isFocused = it.isFocused }
+                                        .focusable()
+                                        .clickable { playCatchupProgram(prog) }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(prog.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("${prog.startFormatted} • ${prog.durationMinutes} dk", color = AquaAccent, fontSize = 12.sp)
+                                    }
+                                    Text("▶ İzle", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showRightDrawer) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x88000000))
+                    .clickable { showRightDrawer = false },
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                PlayerRightDrawer(
+                    headerTitle = selectedChannel?.name ?: "Kanal Seçenekleri",
+                    headerSubtitle = "Kanal ${selectedChannel?.number ?: 0} • Derin İptv Pro",
+                    items = listOf(
+                        DrawerMenuItem.FULLSCREEN, DrawerMenuItem.RELOAD_STREAM, DrawerMenuItem.AUDIO_TRACK,
+                        DrawerMenuItem.SUBTITLES, DrawerMenuItem.CATCHUP_GUIDE, DrawerMenuItem.ADD_FAVORITE,
+                        DrawerMenuItem.CHANGE_CHANNEL_NO, DrawerMenuItem.LOCK_PIN
+                    ),
+                    onSelect = { item: DrawerMenuItem ->
+                        when (item) {
+                            DrawerMenuItem.FULLSCREEN -> {
+                                isFullscreen = !isFullscreen
+                                showRightDrawer = false
+                            }
+                            DrawerMenuItem.RELOAD_STREAM -> {
+                                exoPlayer.prepare()
+                                showRightDrawer = false
+                            }
+                            DrawerMenuItem.CATCHUP_GUIDE -> {
+                                showRightDrawer = false
+                                loadCatchupForSelected()
+                            }
+                            else -> {
+                                showRightDrawer = false
+                            }
+                        }
+                    }
+                )
+            }
+        }
+    }
+}             
