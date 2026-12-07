@@ -308,7 +308,7 @@ fun VodScreen(
                                         .focusable()
                                         .clickable {
 
-        // DİZİ SEZON VE BÖLÜM SEÇİM PENCERESİ
+        / DİZİ SEZON VE BÖLÜM SEÇİM PENCERESİ
         if (selectedSeriesForEpisodes != null && playingUrl == null) {
             Box(
                 modifier = Modifier
@@ -384,5 +384,3 @@ fun VodScreen(
                 }
             }
         }
-    }
-}
