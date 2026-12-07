@@ -312,3 +312,43 @@ class XtreamRepository(baseUrl: String) {
                     reader.isLenient = true
                     if (reader.peek() == JsonToken.BEGIN_ARRAY) {
                         reader.beginArray()
+                        var index = 1
+                        while (reader.hasNext()) {
+                            var id = index
+                            var name = ""
+                            var cover = ""
+                            var catId = ""
+                            var rating = ""
+                            reader.beginObject()
+                            while (reader.hasNext()) {
+                                when (reader.nextName()) {
+                                    "series_id" -> id = reader.nextIntSafe(index)
+                                    "name" -> name = reader.nextStringSafe()
+                                    "cover" -> cover = reader.nextStringSafe()
+                                    "category_id" -> catId = reader.nextStringSafe()
+                                    "rating" -> rating = reader.nextStringSafe()
+                                    else -> reader.skipValue()
+                                }
+                            }
+                            reader.endObject()
+                            if (name.isBlank()) name = "Dizi $index"
+                            list.add(
+                                VodItem(
+                                    streamId = id,
+                                    name = name,
+                                    posterUrl = cover,
+                                    categoryId = catId,
+                                    extension = "",
+                                    rating = rating
+                                )
+                            )
+                            index++
+                        }
+                        reader.endArray()
+                    }
+                }
+                Result.success(list)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
