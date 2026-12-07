@@ -399,7 +399,39 @@ fun LiveTvScreen(
             }
         }
 
-        if (showRightDrawer) {
+                if (showRightDrawer) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(Color(0x88000000))
+                    .clickable { showRightDrawer = false },
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                PlayerRightDrawer(
+                    headerTitle = selectedChannel?.name ?: "Kanal Seçenekleri",
+                    headerSubtitle = "Kanal ${selectedChannel?.number ?: 0} • Derin İptv Pro",
+                    items = listOf(
+                        DrawerMenuItem.FULLSCREEN, DrawerMenuItem.RELOAD_STREAM, DrawerMenuItem.AUDIO_TRACK,
+                        DrawerMenuItem.SUBTITLES, DrawerMenuItem.CATCHUP_GUIDE, DrawerMenuItem.ADD_FAVORITE,
+                        DrawerMenuItem.CHANGE_CHANNEL_NO, DrawerMenuItem.LOCK_PIN
+                    ),
+                    onSelect = { item: DrawerMenuItem ->
+                        when (item) {
+                            DrawerMenuItem.FULLSCREEN -> {
+                                isFullscreen = !isFullscreen
+                                showRightDrawer = false
+                            }
+                            DrawerMenuItem.RELOAD_STREAM -> {
+                                exoPlayer.prepare()
+                                showRightDrawer = false
+                            }
+                            else -> {
+                                showRightDrawer = false
+                            }
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
