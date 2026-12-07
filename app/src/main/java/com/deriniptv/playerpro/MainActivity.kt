@@ -3,6 +3,7 @@ package com.deriniptv.playerpro
 import android.content.Context
 import android.os.Bundle
 import android.view.WindowManager 
+import com.deriniptv.playerpro.ui.splash.SplashScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -35,8 +36,8 @@ class MainActivity : ComponentActivity() {
             var password by remember { mutableStateOf(prefs.getString("password", "") ?: "") }
 
             var currentScreen by remember {
-                mutableStateOf(if (serverUrl.isNotEmpty() && username.isNotEmpty()) "HOME" else "LOGIN")
-            }
+    mutableStateOf(if (serverUrl.isNotEmpty() && username.isNotEmpty()) "SPLASH" else "LOGIN")
+}
 
             var liveCategories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
             var vodCategories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
@@ -87,14 +88,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
             Box(modifier = Modifier.fillMaxSize()) {
-                when (currentScreen) {
-                    "LOGIN" -> LoginScreen(
-                        onLoginSuccess = { url, user, pass ->
-                            serverUrl = url
-                            username = user
-                            password = pass
-                            currentScreen = "HOME"
-                        }
+                            when (currentScreen) {
+                 "LOGIN" -> LoginScreen(
+                     onLoginSuccess = { url, user, pass ->
+                         serverUrl = url
+                         username = user
+                         password = pass
+                         currentScreen = "SPLASH"
+                     }
+                 )
+                 "SPLASH" -> SplashScreen(
+                     onFinished = { currentScreen = "HOME" }
+                 )
                     )
                     "HOME" -> HomeScreen(
                         onNavigateLiveTv = { currentScreen = "LIVE_TV" },
