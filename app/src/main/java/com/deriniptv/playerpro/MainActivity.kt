@@ -25,7 +25,8 @@ import com.deriniptv.playerpro.ui.theme.AquaAccent
 import com.deriniptv.playerpro.ui.theme.MainBackgroundGradient
 import com.deriniptv.playerpro.ui.vod.VodItem
 import com.deriniptv.playerpro.ui.vod.VodScreen
-import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,19 +46,41 @@ class MainActivity : ComponentActivity() {
             var movies by remember { mutableStateOf<List<VodItem>>(emptyList()) }
             var series by remember { mutableStateOf<List<VodItem>>(emptyList()) }
             var isLoading by remember { mutableStateOf(false) }
+            var loadingStatus by remember { mutableStateOf("İçerikler hazırlanıyor...") }
 
             LaunchedEffect(serverUrl, username, password) {
-                if (serverUrl.isNotEmpty() && username.isNotEmpty()) {
+                if (serverUrl.isNotBlank() && username.isNotBlank()) {
                     isLoading = true
-                    val repo = XtreamRepository(serverUrl)
-                    val liveDeferred = async { repo.fetchLiveChannels(username, password) }
-                    val moviesDeferred = async { repo.fetchMovies(username, password) }
-                    val seriesDeferred = async { repo.fetchSeries(username, password) }
+                    try {
+                        // URL formatını Retrofit çökmesine karşı güvenli hale getir
+                        var cleanUrl = serverUrl.trim()
+                        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+                            cleanUrl = "http://$cleanUrl"
+                        }
+                        if (!cleanUrl.endsWith("/")) {
+                            cleanUrl = "$cleanUrl/"
+                        }
 
-                    liveDeferred.await().onSuccess { liveChannels = it }
-                    moviesDeferred.await().onSuccess { movies = it }
-                    seriesDeferred.await().onSuccess { series = it }
-                    isLoading = false
+                        val repo = XtreamRepository(cleanUrl)
+
+                        // RAM taşmasını (OOM) önlemek için içerikleri sırayla IO thread'de çek
+                        loadingStatus = "Canlı TV kanalları yükleniyor..."
+                        val liveRes = withContext(Dispatchers.IO) { repo.fetchLiveChannels(username.trim(), password.trim()) }
+                        liveRes.onSuccess { liveChannels = it }
+
+                        loadingStatus = "Filmler yükleniyor..."
+                        val movieRes = withContext(Dispatchers.IO) { repo.fetchMovies(username.trim(), password.trim()) }
+                        movieRes.onSuccess { movies = it }
+
+                        loadingStatus = "Diziler yükleniyor..."
+                        val seriesRes = withContext(Dispatchers.IO) { repo.fetchSeries(username.trim(), password.trim()) }
+                        seriesRes.onSuccess { series = it }
+
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    } finally {
+                        isLoading = false
+                    }
                 }
             }
 
@@ -69,7 +92,7 @@ class MainActivity : ComponentActivity() {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = AquaAccent)
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text("İçerikler hazırlanıyor...", color = Color.White, fontSize = 18.sp)
+                        Text(loadingStatus, color = Color.White, fontSize = 18.sp)
                     }
                 }
             } else {
