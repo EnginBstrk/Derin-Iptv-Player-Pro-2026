@@ -225,3 +225,93 @@ fun LiveTvScreen(
                 Spacer(modifier = Modifier.width(16.dp))
 
                 Column(modifier = Modifier.weight(0.58f).fillMaxHeight()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(0.52f)
+                            .background(Color.Black, RoundedCornerShape(12.dp))
+                            .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
+                    ) {
+                        AndroidView(
+                            factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(0.48f)
+                            .background(CardDarkBlue, RoundedCornerShape(12.dp))
+                            .padding(16.dp)
+                    ) {
+                        Text(selectedChannel?.name ?: "", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LinearProgressIndicator(progress = { 0.45f }, modifier = Modifier.fillMaxWidth().height(4.dp), color = AquaAccent, trackColor = Color(0xFF1E293B))
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text("REHBER", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text("Şimdi: ${selectedChannel?.currentProgram}", color = Color.White, fontSize = 14.sp)
+                        Text("Sonra: ${selectedChannel?.nextProgram}", color = TextSecondary, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.weight(1f))
+                        Text("Kanal menüsü için SAĞ OK tuşuna veya ☰ Seçenekler'e basın ►", color = TextSecondary, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        if (!showRightDrawer) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(16.dp)
+                    .background(Color(0xCC0F172A), RoundedCornerShape(8.dp))
+                    .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(8.dp))
+                    .clickable { showRightDrawer = true }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = if (isFullscreen) "☰ Menü / Çıkış" else "☰ Seçenekler",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        if (showRightDrawer) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x88000000))
+                    .clickable { showRightDrawer = false },
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                PlayerRightDrawer(
+                    headerTitle = selectedChannel?.name ?: "Kanal Seçenekleri",
+                    headerSubtitle = "Kanal ${selectedChannel?.number ?: 0} • Derin İptv Pro",
+                    items = listOf(
+                        DrawerMenuItem.FULLSCREEN, DrawerMenuItem.RELOAD_STREAM, DrawerMenuItem.AUDIO_TRACK,
+                        DrawerMenuItem.SUBTITLES, DrawerMenuItem.CATCHUP_GUIDE, DrawerMenuItem.ADD_FAVORITE,
+                        DrawerMenuItem.CHANGE_CHANNEL_NO, DrawerMenuItem.LOCK_PIN
+                    ),
+                    onSelect = { item: DrawerMenuItem ->
+                        when (item) {
+                            DrawerMenuItem.FULLSCREEN -> {
+                                isFullscreen = !isFullscreen
+                                showRightDrawer = false
+                            }
+                            DrawerMenuItem.RELOAD_STREAM -> {
+                                exoPlayer.prepare()
+                                showRightDrawer = false
+                            }
+                            else -> {
+                                showRightDrawer = false
+                            }
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
