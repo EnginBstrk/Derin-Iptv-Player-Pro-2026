@@ -167,38 +167,11 @@ class MainActivity : ComponentActivity() {
                         categories = emptyList(),
                         onBack = { currentScreen = "HOME" }
                     )
-                    "SETTINGS" -> {
+                                       "SETTINGS" -> {
                         BackHandler { currentScreen = "HOME" }
                         SettingsScreen(
                             onEditLogin = { currentScreen = "LOGIN" },
                             onBack = { currentScreen = "HOME" }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-                // Alt kısımda yükleme durumu veya hata mesajı göstergesi
-                if (statusMessage.isNotEmpty() && currentScreen == "HOME") {
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 14.dp)
-                            .background(Color(0xCC0A1120))
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = AquaAccent, strokeWidth = 2.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-                        Text(
-                            text = statusMessage,
-                            color = if (statusMessage.contains("Hatası")) Color(0xFFF87171) else AquaAccent,
-                            fontSize = 13.sp,
-                            textAlign = TextAlign.Center
                         )
                     }
                 }
