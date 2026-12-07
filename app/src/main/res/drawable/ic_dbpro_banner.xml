@@ -1,0 +1,30 @@
+<vector xmlns:android="http://android.com"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <!-- Koyu Lacivert Arka Plan -->
+    <path
+        android:fillColor="#0B132B"
+        android:pathData="M0,0h320v180h-320z" />
+    <!-- Alt Mavi Şerit -->
+    <path
+        android:fillColor="#00B4D8"
+        android:pathData="M0,168h320v12h-320z" />
+    <!-- Play İkonu (Sol Taraf) -->
+    <path
+        android:fillColor="#00B4D8"
+        android:pathData="M65,60 L65,120 L115,90 Z" />
+    <!-- D Harfi -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M130,65 h18 c14,0 22,10 22,25 s-8,25 -22,25 h-18 z M140,75 v30 h7 c8,0 13,-5 13,-15 s-5,-15 -13,-15 z" />
+    <!-- B Harfi -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M178,65 h20 c10,0 16,5 16,13 c0,6 -4,10 -9,11 c6,1 10,6 10,12 c0,9 -7,14 -17,14 h-20 z M188,74 v11 h9 c4,0 7,-2 7,-5.5 c0,-3.5 -3,-5.5 -7,-5.5 z M188,93 v13 h10 c5,0 8,-2.5 8,-6.5 c0,-4 -3,-6.5 -8,-6.5 z" />
+    <!-- PRO Vurgusu (Turkuaz Kutu) -->
+    <path
+        android:fillColor="#00B4D8"
+        android:pathData="M222,68 h48 v22 h-48 z" />
+</vector>
