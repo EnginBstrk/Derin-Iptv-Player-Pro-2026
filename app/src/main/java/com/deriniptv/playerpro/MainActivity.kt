@@ -62,8 +62,14 @@ class MainActivity : ComponentActivity() {
                         val u = username.trim()
                         val p = password.trim()
 
-                        withContext(Dispatchers.IO) { repo.fetchLiveChannels(u, p) }
-                            .onSuccess { liveChannels = it }
+                                                withContext(Dispatchers.IO) { repo.fetchLiveChannels(u, p) }
+                            .onSuccess {
+                                liveChannels = it
+                                android.widget.Toast.makeText(this@MainActivity, "Yüklendi: ${it.size} kanal", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                            .onFailure { err ->
+                                android.widget.Toast.makeText(this@MainActivity, "HATA: ${err.message}", android.widget.Toast.LENGTH_LONG).show()
+                            }
 
                         delay(500)
                         withContext(Dispatchers.IO) { repo.fetchLiveCategories(u, p) }
