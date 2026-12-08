@@ -244,4 +244,30 @@ fun LiveTvScreen(
                     onToggleFullscreen = { isFullscreen = true }
                 )
             }
-            else -> {
+                       else -> {
+                LandscapeLiveTvBody(
+                    exoPlayer = exoPlayer,
+                    categories = categories,
+                    selectedCategoryId = selectedCategoryId,
+                    onSelectCategory = { selectedCategoryId = it },
+                    channels = filteredChannels,
+                    selectedChannel = selectedChannel,
+                    onSelectChannel = { ch ->
+                        if (selectedChannel == ch) {
+                            if (onlyCatchupChannels) loadCatchupForSelected() else isFullscreen = true
+                        } else {
+                            selectedChannel = ch
+                            if (onlyCatchupChannels) loadCatchupForSelected()
+                        }
+                    },
+                    searchQuery = searchQuery,
+                    onSearchChange = { searchQuery = it },
+                    onlyCatchup = onlyCatchupChannels,
+                    activeCatchupTitle = activeCatchupTitle,
+                    showBadge = catchupEnabled && showCatchupBadge,
+                    showChannelNumbers = showChannelNumbers,
+                    onToggleFullscreen = { isFullscreen = true },
+                    onOpenOptions = { showRightDrawer = true }
+                )
+            }
+        }
