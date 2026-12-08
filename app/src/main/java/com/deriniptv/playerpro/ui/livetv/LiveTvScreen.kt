@@ -32,6 +32,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.deriniptv.playerpro.data.repository.CatchupProgram
@@ -179,7 +180,9 @@ fun LiveTvScreen(
         isFullscreen = true
     }
 
-    DisposableEffect(Unit) { onDispose { exoPlayer.release() } }
+    DisposableEffect(Unit) {
+        onDispose { exoPlayer.release() }
+    }
 
     BackHandler {
         when {
@@ -197,38 +200,41 @@ fun LiveTvScreen(
             .onPreviewKeyEvent { keyEvent ->
                 if (keyEvent.type == KeyEventType.KeyDown && !showRightDrawer && !showCatchupPanel) {
                     when (keyEvent.key) {
-                        Key.Menu -> { showRightDrawer = true; true }
+                        Key.Menu -> {
+                            showRightDrawer = true
+                            true
+                        }
                         else -> false
                     }
-                } else false
+                } else {
+                    false
+                }
             }
     ) {
         when {
-            isFullscreen -> FullScreenMediaPlayer(
-                exoPlayer = exoPlayer,
-                title = selectedChannel?.name ?: "Canlı Yayın",
-                subtitle = activeCatchupTitle ?: (selectedChannel?.currentProgram ?: ""),
-                isLiveTv = true,
-                aspectRatioMode = aspectRatioMode,
-                onChannelUp = { switchChannel(-1) },
-                onChannelDown = { switchChannel(1) },
-                onOpenMenu = { showRightDrawer = true },
-                onExitFullscreen = { isFullscreen = false }
-            )
-            isPortrait -> PortraitLiveTvBody(
-    exoPlayer = exoPlayer,
-    categories = categories,
-    selectedCategoryId = selectedCategoryId,
-    onSelectCategory = { selectedCategoryId = it },
-    channels = filteredChannels,
-    selectedChannel = selectedChannel,
-    onSelectChannel = { ch ->
-        if (selectedChannel == ch) isFullscreen = true else selectedChannel = ch
-    },
-    searchQuery = searchQuery,
-    onSearchChange = { searchQuery = it },
-    onlyCatchup = onlyCatchupChannels,
-    showBadge = catchupEnabled && showCatchupBadge,
-    showChannelNumbers = showChannelNumbers,
-    onToggleFullscreen = { isFullscreen = true }
-)
+            isFullscreen -> {
+                FullScreenMediaPlayer(
+                    exoPlayer = exoPlayer,
+                    title = selectedChannel?.name ?: "Canlı Yayın",
+                    subtitle = activeCatchupTitle ?: (selectedChannel?.currentProgram ?: ""),
+                    isLiveTv = true,
+                    aspectRatioMode = aspectRatioMode,
+                    onChannelUp = { switchChannel(-1) },
+                    onChannelDown = { switchChannel(1) },
+                    onOpenMenu = { showRightDrawer = true },
+                    onExitFullscreen = { isFullscreen = false }
+                )
+            }
+            isPortrait -> {
+                PortraitLiveTvBody(
+                    exoPlayer = exoPlayer,
+                    categories = categories,
+                    selectedCategoryId = selectedCategoryId,
+                    onSelectCategory = { selectedCategoryId = it },
+                    channels = filteredChannels,
+                    selectedChannel = selectedChannel,
+                    onSelectChannel = { ch ->
+                        if (selectedChannel == ch) isFullscreen = true else selectedChannel = ch
+                    },
+                    searchQuery = searchQuery,
+                    onSearchChange = { searchQuery = it },
