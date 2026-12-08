@@ -114,14 +114,18 @@ class MainActivity : ComponentActivity() {
                         onNavigateSearch = { currentScreen = "SEARCH" },
                         onNavigateSettings = { currentScreen = "SETTINGS" }
                     )
-                    "LIVE_TV" -> LiveTvScreen(
+                                        "LIVE_TV" -> LiveTvScreen(
                         serverUrl = serverUrl,
                         username = username,
                         password = password,
                         channels = liveChannels,
                         categories = liveCategories,
                         onlyCatchupChannels = false,
-                        onBack = { currentScreen = "HOME" }
+                        onBack = { currentScreen = "HOME" },
+                        onNavigateHome = { currentScreen = "HOME" },
+                        onNavigateMovies = { currentScreen = "MOVIES" },
+                        onNavigateSeries = { currentScreen = "SERIES" },
+                        onNavigateSettings = { currentScreen = "SETTINGS" }
                     )
                     "CATCHUP" -> LiveTvScreen(
                         serverUrl = serverUrl,
@@ -130,7 +134,12 @@ class MainActivity : ComponentActivity() {
                         channels = liveChannels,
                         categories = liveCategories,
                         onlyCatchupChannels = true,
-                        onBack = { currentScreen = "HOME" }
+                        onBack = { currentScreen = "HOME" },
+                        onNavigateHome = { currentScreen = "HOME" },
+                        onNavigateMovies = { currentScreen = "MOVIES" },
+                        onNavigateSeries = { currentScreen = "SERIES" },
+                        onNavigateSettings = { currentScreen = "SETTINGS" }
+                    )
                     )
                     "MOVIES" -> VodScreen(
                         title = "Filmler",
