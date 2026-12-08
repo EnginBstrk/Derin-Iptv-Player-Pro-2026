@@ -685,7 +685,12 @@ private fun LandscapeLiveTvBody(
     showChannelNumbers: Boolean,
     onToggleFullscreen: () -> Unit
 ) {
-    Row(modifier = Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         LeftNavigationSidebar(
             activeTab = activeNavTab,
             navColumnFocus = navColumnFocus,
@@ -696,7 +701,7 @@ private fun LandscapeLiveTvBody(
         if (categories.isNotEmpty()) {
             LazyColumn(
                 modifier = Modifier
-                    .weight(0.20f)
+                    .weight(0.22f)
                     .fillMaxHeight()
                     .background(SidebarDarkBlue, RoundedCornerShape(12.dp))
                     .padding(6.dp)
@@ -717,7 +722,11 @@ private fun LandscapeLiveTvBody(
                                 },
                                 RoundedCornerShape(8.dp)
                             )
-                            .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
+                            .border(
+                                if (isFocused) 1.5.dp else 0.dp,
+                                if (isFocused) AquaAccent else Color.Transparent,
+                                RoundedCornerShape(8.dp)
+                            )
                             .onFocusChanged {
                                 isFocused = it.isFocused
                                 if (it.isFocused) onColumnFocused(1)
@@ -738,7 +747,103 @@ private fun LandscapeLiveTvBody(
             }
         }
 
-                Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
+                       Column(
+            modifier = Modifier
+                .weight(0.40f)
+                .fillMaxHeight()
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchChange,
+                placeholder = { Text("Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .onFocusChanged { if (it.isFocused) onColumnFocused(2) },
+                shape = RoundedCornerShape(10.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = AquaAccent,
+                    unfocusedBorderColor = Color(0xFF2B3F66),
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedContainerColor = CardDarkBlue,
+                    unfocusedContainerColor = CardDarkBlue
+                )
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                items(channels) { channel ->
+                    var isFocused by remember { mutableStateOf(false) }
+                    val isSelected = selectedChannel == channel
+                    val chFocusMod = if (isSelected) Modifier.focusRequester(channelColumnFocus) else Modifier
+                    Row(
+                        modifier = chFocusMod
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp)
+                            .background(
+                                when {
+                                    isFocused -> AquaAccent.copy(alpha = 0.28f)
+                                    isSelected -> Color(0xFF1E3A8A)
+                                    else -> CardDarkBlue
+                                },
+                                RoundedCornerShape(8.dp)
+                            )
+                            .border(
+                                if (isFocused) 1.5.dp else 0.dp,
+                                if (isFocused) AquaAccent else Color.Transparent,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .onFocusChanged {
+                                isFocused = it.isFocused
+                                if (it.isFocused) onColumnFocused(2)
+                            }
+                            .focusable()
+                            .clickable { onSelectChannel(channel) }
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (showChannelNumbers) {
+                            Text(
+                                text = channel.number.toString(),
+                                color = TextSecondary,
+                                fontSize = 12.sp,
+                                modifier = Modifier.width(32.dp)
+                            )
+                        }
+                        AsyncImage(
+                            model = channel.logoUrl,
+                            contentDescription = channel.name,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .padding(end = 8.dp)
+                        )
+                        Text(
+                            text = channel.name,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (showBadge && channel.hasCatchup) {
+                            Text("⏪", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(0.38f)
+                .fillMaxHeight()
+        ) {
             var playerFocused by remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
@@ -746,7 +851,11 @@ private fun LandscapeLiveTvBody(
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
                     .background(Color.Black, RoundedCornerShape(14.dp))
-                    .border(if (playerFocused) 2.5.dp else 1.5.dp, if (playerFocused) Color.White else AquaAccent, RoundedCornerShape(14.dp))
+                    .border(
+                        if (playerFocused) 2.5.dp else 1.5.dp,
+                        if (playerFocused) Color.White else AquaAccent,
+                        RoundedCornerShape(14.dp)
+                    )
                     .clip(RoundedCornerShape(14.dp))
                     .onFocusChanged {
                         playerFocused = it.isFocused
@@ -760,18 +869,18 @@ private fun LandscapeLiveTvBody(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(CardDarkBlue, RoundedCornerShape(12.dp))
                     .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
-                    .padding(14.dp)
+                    .padding(12.dp)
             ) {
                 Text(
                     text = selectedChannel?.name ?: "Kanal Seçilmedi",
                     color = AquaAccent,
-                    fontSize = 17.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -780,7 +889,7 @@ private fun LandscapeLiveTvBody(
                 Text(
                     text = nowProgramText,
                     color = Color.White,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -793,87 +902,6 @@ private fun LandscapeLiveTvBody(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CatchupOverlayDialog(
-    channelName: String,
-    isPortrait: Boolean,
-    isLoading: Boolean,
-    programs: List<CatchupProgram>,
-    onPlay: (CatchupProgram) -> Unit,
-    onClose: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xD9000000))
-            .clickable { onClose() },
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(if (isPortrait) 0.92f else 0.58f)
-                .fillMaxHeight(0.82f)
-                .background(CardDarkBlue, RoundedCornerShape(16.dp))
-                .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
-                .clickable(enabled = false) {}
-                .padding(16.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "⏪ $channelName - Geçmiş Yayınlar",
-                    color = AquaAccent,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    modifier = Modifier
-                        .background(SidebarDarkBlue, RoundedCornerShape(6.dp))
-                        .clickable { onClose() }
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text("✕ Kapat", color = Color.White, fontSize = 13.sp)
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            when {
-                isLoading -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = AquaAccent)
-                    }
-                }
-                programs.isEmpty() -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Bu kanal için geçmiş yayın bulunamadı.", color = TextSecondary, fontSize = 14.sp)
-                    }
-                }
-                else -> {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(programs) { prog ->
-                            var isFocused by remember { mutableStateOf(false) }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(if (isFocused) Color(0xFF1E3A8A) else SidebarDarkBlue, RoundedCornerShape(8.dp))
-                                    .border(1.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
-                                    .onFocusChanged { isFocused = it.isFocused }
-                                    .focusable()
-                                    .clickable { onPlay(prog) }
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(prog.startFormatted, color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(95.dp))
-                                Text(prog.title, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("▶ İzle", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
             }
         }
     }
