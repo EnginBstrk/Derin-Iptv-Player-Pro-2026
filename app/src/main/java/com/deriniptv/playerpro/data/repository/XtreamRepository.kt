@@ -314,13 +314,31 @@ class XtreamRepository(baseUrl: String) {
             }
         }
 
-    suspend fun fetchShortEpg(username: String, password: String, streamId: Int): Result<Pair<String, String>> =
+       suspend fun fetchShortEpg(
+        username: String,
+        password: String,
+        streamId: Int,
+        cacheMode: String = "Normal"
+    ): Result<Pair<String, String>> =
         withContext(Dispatchers.IO) {
+            val maxEntries = when (cacheMode) {
+                "Düşük" -> 50
+                "Yüksek" -> 1000
+                else -> 250
+            }
+            val nowMs = System.currentTimeMillis()
+            synchronized(shortEpgCache) {
+                val cached = shortEpgCache[streamId]
+                if (cached != null && (nowMs - cached.first) < 5 * 60_000L) {
+                    return@withContext Result.success(cached.second)
+                }
+            }
+
             try {
                 val body = api.getSimpleEpg(username, password, streamId)
                 val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
                 val rawDateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-                val nowSec = System.currentTimeMillis() / 1000
+                val nowSec = nowMs / 1000
 
                 var nowProgram = "Canlı Yayın"
                 var nextProgram = "Sonraki Program"
@@ -386,7 +404,15 @@ class XtreamRepository(baseUrl: String) {
                         reader.endObject()
                     }
                 }
-                Result.success(nowProgram to nextProgram)
+                val pair = nowProgram to nextProgram
+                synchronized(shortEpgCache) {
+                    if (shortEpgCache.size >= maxEntries) {
+                        val oldestKey = shortEpgCache.keys.firstOrNull()
+                        if (oldestKey != null) shortEpgCache.remove(oldestKey)
+                    }
+                    shortEpgCache[streamId] = nowMs to pair
+                }
+                Result.success(pair)
             } catch (e: Exception) {
                 Result.failure(e)
             }
