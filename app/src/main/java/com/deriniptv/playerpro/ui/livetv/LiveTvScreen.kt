@@ -182,7 +182,7 @@ fun LiveTvScreen(
         }
     }
 
-       LaunchedEffect(selectedChannel, serverUrl, username, password) {
+           LaunchedEffect(selectedChannel, serverUrl, username, password) {
         selectedChannel?.let { ch ->
             liveNowProgram = ch.currentProgram
             liveNextProgram = ch.nextProgram
@@ -207,6 +207,40 @@ fun LiveTvScreen(
                     }
                 }
             }
+        }
+    }
+
+    fun toggleFavorite(channel: ChannelItem?) {
+        val ch = channel ?: return
+        val idStr = ch.streamId.toString()
+        val updated = favoriteIds.toMutableSet().apply {
+            if (contains(idStr)) remove(idStr) else add(idStr)
+        }
+        favoriteIds = updated
+        prefs.edit().putStringSet("favorite_channel_ids", updated).apply()
+    }
+
+    fun switchChannel(delta: Int) {
+        if (filteredChannels.isEmpty()) return
+        val currentIdx = filteredChannels.indexOfFirst { it.streamId == selectedChannel?.streamId }
+        val nextIdx = if (currentIdx == -1) 0 else (currentIdx + delta + filteredChannels.size) % filteredChannels.size
+        selectedChannel = filteredChannels[nextIdx]
+    }
+
+    fun loadCatchupForSelected() {
+        val ch = selectedChannel ?: return
+        if (serverUrl.isBlank() || ch.streamId <= 0) return
+        showCatchupPanel = true
+        isLoadingCatchup = true
+        scope.launch {
+            var cleanUrl = serverUrl.trim()
+            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+            if (!cleanUrl.endsWith("/")) cleanUrl = "$cleanUrl/"
+            val repo = XtreamRepository(cleanUrl)
+            repo.fetchCatchupPrograms(username.trim(), password.trim(), ch.streamId)
+                .onSuccess { catchupPrograms = it }
+                .onFailure { catchupPrograms = emptyList() }
+            isLoadingCatchup = false
         }
     }
 
@@ -259,6 +293,7 @@ fun LiveTvScreen(
                                 true
                             } else false
                         }
+
                         Key.DirectionRight -> {
                             val maxCol = if (isPortrait) 2 else 3
                             if (focusedColumn < maxCol) {
