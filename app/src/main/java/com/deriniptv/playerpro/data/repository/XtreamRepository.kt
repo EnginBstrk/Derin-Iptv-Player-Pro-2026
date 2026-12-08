@@ -382,7 +382,7 @@ class XtreamRepository(baseUrl: String) {
                 Result.failure(e)
             }
         }
-    suspend fun fetchSeries(username: String, password: String): Result<List<VodItem>> =
+        suspend fun fetchSeries(username: String, password: String): Result<List<VodItem>> =
         withContext(Dispatchers.IO) {
             try {
                 val body = api.getSeries(username, password)
@@ -417,7 +417,8 @@ class XtreamRepository(baseUrl: String) {
                                     posterUrl = cover,
                                     categoryId = catId,
                                     isSeries = true
-                                             )
+                                )
+                            )
                             index++
                         }
                         reader.endArray()
@@ -444,28 +445,39 @@ class XtreamRepository(baseUrl: String) {
                                 reader.beginObject()
                                 while (reader.hasNext()) {
                                     val seasonKey = reader.nextName()
+                                    val seasonInt = seasonKey.toIntOrNull() ?: 1
                                     if (reader.peek() == JsonToken.BEGIN_ARRAY) {
                                         reader.beginArray()
+                                        var epCounter = 1
                                         while (reader.hasNext()) {
-                                            var epId = ""
+                                            var epId = 0
                                             var title = ""
                                             var ext = "mp4"
-                                            var epNum = ""
+                                            var epNum = epCounter
                                             reader.beginObject()
                                             while (reader.hasNext()) {
                                                 when (reader.nextName()) {
-                                                    "id" -> epId = reader.nextStringSafe()
+                                                    "id" -> epId = reader.nextIntSafe(0)
                                                     "title" -> title = reader.nextStringSafe()
                                                     "container_extension" -> ext = reader.nextStringSafe().ifBlank { "mp4" }
-                                                    "episode_num" -> epNum = reader.nextStringSafe()
+                                                    "episode_num" -> epNum = reader.nextIntSafe(epCounter)
                                                     else -> reader.skipValue()
                                                 }
                                             }
                                             reader.endObject()
-                                            if (epId.isNotBlank()) {
-                                                val displayTitle = title.ifBlank { "Sezon $seasonKey - Bölüm $epNum" }
-                                                episodes.add(EpisodeItem(id = epId, title = displayTitle, extension = ext))
+                                            if (epId > 0) {
+                                                val displayTitle = title.ifBlank { "Sezon $seasonInt - Bölüm $epNum" }
+                                                episodes.add(
+                                                    EpisodeItem(
+                                                        id = epId,
+                                                        title = displayTitle,
+                                                        season = seasonInt,
+                                                        episodeNum = epNum,
+                                                        extension = ext
+                                                    )
+                                                )
                                             }
+                                            epCounter++
                                         }
                                         reader.endArray()
                                     } else {
