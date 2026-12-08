@@ -197,7 +197,7 @@ fun SettingsScreen(onEditLogin: () -> Unit, onBack: () -> Unit) {
                                     }
                                 }
                             }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                                       .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -234,89 +234,3 @@ fun SettingsScreen(onEditLogin: () -> Unit, onBack: () -> Unit) {
         }
     }
 }
-
-Spacer(modifier = Modifier.width(16.dp))
-Column(modifier = Modifier.weight(if (isPortrait) 0.62f else 0.68f).fillMaxHeight()) {
-Text(selectedCategory, color = Color.White, fontSize = if (isPortrait) 20.sp else 26.sp, fontWeight = FontWeight.Bold)
-Spacer(modifier = Modifier.height(14.dp))
-val currentOptions = settingsMap[selectedCategory] ?: emptyList()
-LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-items(currentOptions) { opt ->
-var isFocused by remember { mutableStateOf(false) }
-var toggleState by remember(opt.key) {
-mutableStateOf(prefs.getBoolean(opt.key, true))
-}
-var currentChoice by remember(opt.key) {
-mutableStateOf(prefs.getString(opt.key, opt.defaultValue) ?: opt.defaultValue)
-}
-Row(
-modifier = Modifier
-.fillMaxWidth()
-.background(if (isFocused) FocusedBlue else CardDarkBlue.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
-.border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
-.onFocusChanged { isFocused = it.isFocused }
-.focusable()
-                            .clickable {
-                                when {
-                                    opt.key == "edit_login" -> onEditLogin()
-                                    opt.key == "backup" -> {
-                                        currentChoice = "Yedeklendi ✓"
-                                        prefs.edit().putString(opt.key, currentChoice).apply()
-                                        Toast.makeText(context, "Ayarlar yedeklendi", Toast.LENGTH_SHORT).show()
-                                    }
-                                    opt.isToggle -> {
-                                        toggleState = !toggleState
-                                        prefs.edit().putBoolean(opt.key, toggleState).apply()
-                                        if (opt.key == "epg_enabled") {
-                                            XtreamRepository.clearEpgCache()
-                                            Toast.makeText(
-                                                context,
-                                                if (toggleState) "Program rehberi (EPG) aktif edildi" else "Program rehberi (EPG) kapatıldı",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    }
-                                    opt.choices.isNotEmpty() -> {
-                                        val idx = opt.choices.indexOf(currentChoice).coerceAtLeast(0)
-                                        val next = opt.choices[(idx + 1) % opt.choices.size]
-                                        currentChoice = next
-                                        prefs.edit().putString(opt.key, next).apply()
-                                        if (opt.key == "epg_cache" || opt.key == "epg_days") {
-                                            XtreamRepository.clearEpgCache()
-                                            Toast.makeText(context, "${opt.title}: $next", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(opt.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text(opt.description, color = TextSecondary, fontSize = 12.sp)
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        if (opt.isToggle) {
-                            Switch(
-                                checked = toggleState,
-                                onCheckedChange = {
-                                    toggleState = it
-                                    prefs.edit().putBoolean(opt.key, it).apply()
-                                    if (opt.key == "epg_enabled") {
-                                        XtreamRepository.clearEpgCache()
-                                    }
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = AquaAccent
-                                )
-                            )
-                        } else {
-                            Text(
-                                text = currentChoice,
-                                color = AquaAccent,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
