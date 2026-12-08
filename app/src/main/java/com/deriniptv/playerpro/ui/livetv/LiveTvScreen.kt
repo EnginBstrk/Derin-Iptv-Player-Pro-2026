@@ -738,76 +738,7 @@ private fun LandscapeLiveTvBody(
             }
         }
 
-        Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
-                        OutlinedTextField(
-                value = searchQuery,
-                onValueChange = onSearchChange,
-                placeholder = { Text("Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .onFocusChanged { if (it.isFocused) onColumnFocused(2) },
-                shape = RoundedCornerShape(10.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AquaAccent,
-                    unfocusedBorderColor = Color(0xFF2B3F66),
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    focusedContainerColor = CardDarkBlue,
-                    unfocusedContainerColor = CardDarkBlue
-                )
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(channels) { channel ->
-                    var isFocused by remember { mutableStateOf(false) }
-                    val isSelected = selectedChannel == channel
-                    val chFocusMod = if (isSelected) Modifier.focusRequester(channelColumnFocus) else Modifier
-                    Row(
-                        modifier = chFocusMod
-                            .fillMaxWidth()
-                            .padding(vertical = 3.dp)
-                            .background(
-                                when {
-                                    isFocused -> AquaAccent.copy(alpha = 0.28f)
-                                    isSelected -> Color(0xFF1E3A8A)
-                                    else -> CardDarkBlue
-                                },
-                                RoundedCornerShape(8.dp)
-                            )
-                            .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
-                            .onFocusChanged {
-                                isFocused = it.isFocused
-                                if (it.isFocused) onColumnFocused(2)
-                            }
-                            .focusable()
-                            .clickable { onSelectChannel(channel) }
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (showChannelNumbers) {
-                            Text(channel.number.toString(), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(32.dp))
-                        }
-                        AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(28.dp).padding(end = 8.dp))
-                        Text(
-                            text = channel.name,
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (showBadge && channel.hasCatchup) {
-                            Text("⏪", fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-        }
-
-        Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
+                Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
             var playerFocused by remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
@@ -835,7 +766,7 @@ private fun LandscapeLiveTvBody(
                     .fillMaxWidth()
                     .background(CardDarkBlue, RoundedCornerShape(12.dp))
                     .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
-                    .padding(12.dp)
+                    .padding(14.dp)
             ) {
                 Text(
                     text = selectedChannel?.name ?: "Kanal Seçilmedi",
@@ -849,58 +780,19 @@ private fun LandscapeLiveTvBody(
                 Text(
                     text = nowProgramText,
                     color = Color.White,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = nextProgramText,
                     color = TextSecondary,
                     fontSize = 12.sp,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                               Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    var fsBtnFocused by remember { mutableStateOf(false) }
-                    Box(
-                        modifier = Modifier
-                            .background(if (fsBtnFocused) AquaAccent else Color(0xFF1E3A8A), RoundedCornerShape(8.dp))
-                            .border(1.dp, if (fsBtnFocused) Color.White else AquaAccent, RoundedCornerShape(8.dp))
-                            .onFocusChanged {
-                                fsBtnFocused = it.isFocused
-                                if (it.isFocused) onColumnFocused(3)
-                            }
-                            .focusable()
-                            .clickable { onToggleFullscreen() }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Text("⛶ Tam Ekran", color = if (fsBtnFocused) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    var favBtnFocused by remember { mutableStateOf(false) }
-                    Box(
-                        modifier = Modifier
-                            .background(if (favBtnFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(8.dp))
-                            .border(1.dp, if (favBtnFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
-                            .onFocusChanged {
-                                favBtnFocused = it.isFocused
-                                if (it.isFocused) onColumnFocused(3)
-                            }
-                            .focusable()
-                            .clickable { onToggleFavorite() }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = if (isFavorite) "★ Favori" else "☆ Favori",
-                            color = if (favBtnFocused) Color.Black else Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
             }
         }
     }
