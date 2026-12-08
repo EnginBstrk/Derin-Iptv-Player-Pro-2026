@@ -196,10 +196,9 @@ fun FullScreenMediaPlayer(
         }
     }
 
-    LaunchedEffect(showControls, activeDialog) {
+        LaunchedEffect(showControls, activeDialog) {
         if (showControls && activeDialog == null) {
-            try { playPauseFocus.requestFocus() } catch (_: Exception) {}
-            delay(6000)
+            delay(3000L)
             showControls = false
         }
     }
@@ -341,7 +340,8 @@ fun FullScreenMediaPlayer(
             )
         }
     }
-
+}
+    
 @Composable
 private fun OsdButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var isFocused by remember { mutableStateOf(false) }
