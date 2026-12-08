@@ -233,7 +233,7 @@ class XtreamRepository(baseUrl: String) {
             }
         }
 
-    suspend fun fetchCatchupPrograms(username: String, password: String, streamId: Int): Result<List<CatchupProgram>> =
+        suspend fun fetchCatchupPrograms(username: String, password: String, streamId: Int): Result<List<CatchupProgram>> =
         withContext(Dispatchers.IO) {
             try {
                 val body = api.getSimpleEpg(username, password, streamId)
@@ -305,110 +305,71 @@ class XtreamRepository(baseUrl: String) {
             }
         }
 
-        suspend fun fetchSeries(username: String, password: String): Result<List<VodItem>> =
+    suspend fun fetchShortEpg(username: String, password: String, streamId: Int): Result<Pair<String, String>> =
         withContext(Dispatchers.IO) {
             try {
-                val body = api.getSeries(username, password)
-                val list = ArrayList<VodItem>(1000)
-                body.byteStream().use { stream ->
-                    val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
-                    reader.isLenient = true
-                    if (reader.peek() == JsonToken.BEGIN_ARRAY) {
-                        reader.beginArray()
-                        var index = 1
-                        while (reader.hasNext()) {
-                            var id = index
-                            var name = ""
-                            var cover = ""
-                            var catId = ""
-                            reader.beginObject()
-                            while (reader.hasNext()) {
-                                when (reader.nextName()) {
-                                    "series_id" -> id = reader.nextIntSafe(index)
-                                    "name" -> name = reader.nextStringSafe()
-                                    "cover" -> cover = reader.nextStringSafe()
-                                    "category_id" -> catId = reader.nextStringSafe()
-                                    else -> reader.skipValue()
-                                }
-                            }
-                            reader.endObject()
-                            if (name.isBlank()) name = "Dizi $index"
-                            list.add(
-                                VodItem(
-                                    id = id,
-                                    title = name,
-                                    posterUrl = cover,
-                                    extension = "",
-                                    categoryId = catId,
-                                    isSeries = true
-                                )
-                            )
-                            index++
-                        }
-                        reader.endArray()
-                    }
-                }
-                Result.success(list)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
+                val body = api.getSimpleEpg(username, password, streamId)
+                val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+                val rawDateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+                val nowSec = System.currentTimeMillis() / 1000
 
-    suspend fun fetchSeriesEpisodes(username: String, password: String, seriesId: Int): Result<List<EpisodeItem>> =
-        withContext(Dispatchers.IO) {
-            try {
-                val body = api.getSeriesInfo(username, password, seriesId)
-                val episodes = mutableListOf<EpisodeItem>()
+                var nowProgram = "Canlı Yayın"
+                var nextProgram = "Sonraki Program"
+                var foundNow = false
+                var foundNext = false
+
                 body.byteStream().use { stream ->
                     val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
                     reader.isLenient = true
                     if (reader.peek() == JsonToken.BEGIN_OBJECT) {
                         reader.beginObject()
                         while (reader.hasNext()) {
-                            if (reader.nextName() == "episodes") {
-                                if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                            if (reader.nextName() == "epg_listings" && reader.peek() == JsonToken.BEGIN_ARRAY) {
+                                reader.beginArray()
+                                while (reader.hasNext()) {
+                                    var title = ""
+                                    var startStr = ""
+                                    var stopStr = ""
+                                    var startTs = 0L
+                                    var stopTs = 0L
                                     reader.beginObject()
                                     while (reader.hasNext()) {
-                                        val seasonKey = reader.nextName().toIntOrNull() ?: 1
-                                        if (reader.peek() == JsonToken.BEGIN_ARRAY) {
-                                            reader.beginArray()
-                                            while (reader.hasNext()) {
-                                                var id = 0
-                                                var epNum = 0
-                                                var title = ""
-                                                var ext = "mp4"
-                                                reader.beginObject()
-                                                while (reader.hasNext()) {
-                                                    when (reader.nextName()) {
-                                                        "id" -> id = reader.nextIntSafe(0)
-                                                        "episode_num" -> epNum = reader.nextIntSafe(0)
-                                                        "title" -> title = reader.nextStringSafe()
-                                                        "container_extension" -> ext = reader.nextStringSafe()
-                                                        else -> reader.skipValue()
-                                                    }
-                                                }
-                                                reader.endObject()
-                                                if (id > 0) {
-                                                    episodes.add(
-                                                        EpisodeItem(
-                                                            id = id,
-                                                            season = seasonKey,
-                                                            episodeNum = epNum,
-                                                            title = title.ifBlank { "Bölüm $epNum" },
-                                                            extension = ext.ifBlank { "mp4" }
-                                                        )
-                                                    )
-                                                }
-                                            }
-                                            reader.endArray()
-                                        } else {
-                                            reader.skipValue()
+                                        when (reader.nextName()) {
+                                            "title" -> title = decodeBase64Safe(reader.nextStringSafe())
+                                            "start" -> startStr = reader.nextStringSafe()
+                                            "end", "stop" -> stopStr = reader.nextStringSafe()
+                                            "start_timestamp" -> startTs = reader.nextStringSafe().toLongOrNull() ?: 0L
+                                            "stop_timestamp" -> stopTs = reader.nextStringSafe().toLongOrNull() ?: 0L
+                                            else -> reader.skipValue()
                                         }
                                     }
                                     reader.endObject()
-                                } else {
-                                    reader.skipValue()
+
+                                    if (startTs == 0L && startStr.isNotBlank()) {
+                                        startTs = try { (rawDateFmt.parse(startStr)?.time ?: 0L) / 1000 } catch (_: Exception) { 0L }
+                                    }
+                                    if (stopTs == 0L && stopStr.isNotBlank()) {
+                                        stopTs = try { (rawDateFmt.parse(stopStr)?.time ?: 0L) / 1000 } catch (_: Exception) { 0L }
+                                    }
+
+                                    if (title.isNotBlank() && startTs > 0L) {
+                                        val sTime = timeFmt.format(Date(startTs * 1000))
+                                        val eTime = if (stopTs > 0L) timeFmt.format(Date(stopTs * 1000)) else ""
+                                        val timeRange = if (eTime.isNotBlank()) "$sTime - $eTime" else sTime
+
+                                        if (!foundNow && startTs <= nowSec && (stopTs == 0L || stopTs > nowSec)) {
+                                            nowProgram = "▶ $timeRange  $title"
+                                            foundNow = true
+                                        } else if (foundNow && !foundNext && startTs >= nowSec) {
+                                            nextProgram = "⏭ Sonraki ($sTime): $title"
+                                            foundNext = true
+                                        } else if (!foundNow && !foundNext && startTs > nowSec) {
+                                            nextProgram = "⏭ Sonraki ($sTime): $title"
+                                            foundNext = true
+                                        }
+                                    }
                                 }
+                                reader.endArray()
                             } else {
                                 reader.skipValue()
                             }
@@ -416,9 +377,8 @@ class XtreamRepository(baseUrl: String) {
                         reader.endObject()
                     }
                 }
-                Result.success(episodes)
+                Result.success(nowProgram to nextProgram)
             } catch (e: Exception) {
                 Result.failure(e)
             }
         }
-} 
