@@ -224,8 +224,7 @@ fun LiveTvScreen(
                     onOpenMenu = { showRightDrawer = true },
                     onExitFullscreen = { isFullscreen = false }
                 )
-            }
-                                isPortrait -> {
+            } isPortrait -> {
                 PortraitLiveTvBody(
                     exoPlayer = exoPlayer,
                     categories = categories,
@@ -244,7 +243,7 @@ fun LiveTvScreen(
                     onToggleFullscreen = { isFullscreen = true }
                 )
             }
-                       else -> {
+            else -> {
                 LandscapeLiveTvBody(
                     exoPlayer = exoPlayer,
                     categories = categories,
@@ -271,3 +270,181 @@ fun LiveTvScreen(
                 )
             }
         }
+
+        if (showCatchupPanel) {
+            CatchupOverlayDialog(
+                channelName = selectedChannel?.name ?: "",
+                isPortrait = isPortrait,
+                isLoading = isLoadingCatchup,
+                programs = catchupPrograms,
+                onPlay = { playCatchupProgram(it) },
+                onClose = { showCatchupPanel = false }
+            )
+        }
+
+        if (showRightDrawer) {
+            val drawerItems = buildList {
+                add(DrawerMenuItem.FULLSCREEN)
+                add(DrawerMenuItem.RELOAD_STREAM)
+                if (catchupEnabled && selectedChannel?.hasCatchup == true) {
+                    add(DrawerMenuItem.CATCHUP_GUIDE)
+                }
+                add(DrawerMenuItem.EXIT_PLAYER)
+            }
+            PlayerRightDrawer(
+                headerTitle = selectedChannel?.name ?: "Kanal Seçenekleri",
+                headerSubtitle = "Kanal ${selectedChannel?.number ?: 0} • Derin İptv Pro",
+                items = drawerItems,
+                onSelect = { item ->
+                    when (item) {
+                        DrawerMenuItem.FULLSCREEN -> {
+                            isFullscreen = !isFullscreen
+                            showRightDrawer = false
+                        }
+                        DrawerMenuItem.RELOAD_STREAM -> {
+                            exoPlayer.prepare()
+                            exoPlayer.play()
+                            showRightDrawer = false
+                        }
+                        DrawerMenuItem.CATCHUP_GUIDE -> {
+                            showRightDrawer = false
+                            loadCatchupForSelected()
+                        }
+                        DrawerMenuItem.EXIT_PLAYER -> {
+                            showRightDrawer = false
+                            if (isFullscreen) isFullscreen = false else onBack()
+                        }
+                        else -> showRightDrawer = false
+                    }
+                },
+                onDismiss = { showRightDrawer = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun PortraitLiveTvBody(
+    exoPlayer: ExoPlayer,
+    categories: List<CategoryItem>,
+    selectedCategoryId: String,
+    onSelectCategory: (String) -> Unit,
+    channels: List<ChannelItem>,
+    selectedChannel: ChannelItem?,
+    onSelectChannel: (ChannelItem) -> Unit,
+    searchQuery: String,
+    onSearchChange: (String) -> Unit,
+    onlyCatchup: Boolean,
+    showBadge: Boolean,
+    showChannelNumbers: Boolean,
+    onToggleFullscreen: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp)
+                .background(Color.Black, RoundedCornerShape(12.dp))
+                .border(1.5.dp, AquaAccent, RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { onToggleFullscreen() }
+        ) {
+            AndroidView(
+                factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onSearchChange,
+            placeholder = { Text(if (onlyCatchup) "Catch-Up kanalı ara..." else "Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(10.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = AquaAccent,
+                unfocusedBorderColor = Color(0xFF2B3F66),
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedContainerColor = CardDarkBlue,
+                unfocusedContainerColor = CardDarkBlue
+            )
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (categories.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(0.36f)
+                        .fillMaxHeight()
+                        .background(SidebarDarkBlue, RoundedCornerShape(10.dp))
+                        .padding(4.dp)
+                ) {
+                    items(categories) { cat ->
+                        val isSelected = selectedCategoryId == cat.id
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp)
+                                .background(if (isSelected) Color(0xFF1E3A8A) else Color.Transparent, RoundedCornerShape(6.dp))
+                                .clickable { onSelectCategory(cat.id) }
+                                .padding(8.dp)
+                        ) {
+                            Text(
+                                text = cat.name,
+                                color = if (isSelected) Color.White else TextSecondary,
+                                fontSize = 12.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            LazyColumn(modifier = Modifier.weight(0.64f).fillMaxHeight()) {
+                items(channels) { channel ->
+                    val isSelected = selectedChannel == channel
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp)
+                            .background(if (isSelected) Color(0xFF1E3A8A) else CardDarkBlue, RoundedCornerShape(8.dp))
+                            .clickable { onSelectChannel(channel) }
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (showChannelNumbers) {
+                            Text(channel.number.toString(), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(30.dp))
+                        }
+                        AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(26.dp).padding(end = 6.dp))
+                        Text(
+                            text = channel.name,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (showBadge && channel.hasCatchup) {
+                            Text("⏪", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LandscapeLiveTvBody(
+    exoPlayer: ExoPlayer,
+    categories: List<CategoryItem>,
+    selectedCategoryId: String,
+    onSelectCategory: (String) -> Unit,
+    channels: List<ChannelItem>,
+    selectedChannel: ChannelItem?,
+    onSelectChannel: (ChannelItem) -> Unit,
+    searchQuery: String,
