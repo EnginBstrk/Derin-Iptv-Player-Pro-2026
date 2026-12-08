@@ -107,7 +107,9 @@ fun VodScreen(
 
     fun openVodOrSeries(item: VodItem) {
         var cleanUrl = serverUrl.trim()
-        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+            cleanUrl = "http://$cleanUrl"
+        }
         val baseUrl = cleanUrl.trimEnd('/')
 
         if (!item.isSeries) {
@@ -126,7 +128,9 @@ fun VodScreen(
         }
     }
 
-    DisposableEffect(Unit) { onDispose { exoPlayer.release() } }
+    DisposableEffect(Unit) {
+        onDispose { exoPlayer.release() }
+    }
 
     BackHandler {
         when {
@@ -164,8 +168,16 @@ fun VodScreen(
                     items = listOf(DrawerMenuItem.RELOAD_STREAM, DrawerMenuItem.EXIT_PLAYER),
                     onSelect = { menu ->
                         when (menu) {
-                            DrawerMenuItem.RELOAD_STREAM -> { exoPlayer.prepare(); exoPlayer.play(); showRightDrawer = false }
-                            DrawerMenuItem.EXIT_PLAYER -> { showRightDrawer = false; exoPlayer.stop(); playingUrl = null }
+                            DrawerMenuItem.RELOAD_STREAM -> {
+                                exoPlayer.prepare()
+                                exoPlayer.play()
+                                showRightDrawer = false
+                            }
+                            DrawerMenuItem.EXIT_PLAYER -> {
+                                showRightDrawer = false
+                                exoPlayer.stop()
+                                playingUrl = null
+                            }
                             else -> showRightDrawer = false
                         }
                     },
@@ -223,4 +235,3 @@ fun VodScreen(
                                 val isSelected = selectedCategoryId == cat.id
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
