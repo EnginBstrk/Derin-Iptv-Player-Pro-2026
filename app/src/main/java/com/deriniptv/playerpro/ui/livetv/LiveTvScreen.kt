@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -21,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -60,6 +64,7 @@ data class ChannelItem(
 private val BgDarkBlue = Color(0xFF0A1120)
 private val CardDarkBlue = Color(0xFF131E36)
 private val SidebarDarkBlue = Color(0xFF0F172A)
+private val NavRailDarkBlue = Color(0xFF070C18)
 private val AquaAccent = Color(0xFF00D2FF)
 private val TextSecondary = Color(0xFF94A3B8)
 
@@ -71,7 +76,11 @@ fun LiveTvScreen(
     username: String = "",
     password: String = "",
     onlyCatchupChannels: Boolean = false,
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onNavigateHome: () -> Unit = onBack,
+    onNavigateMovies: () -> Unit = {},
+    onNavigateSeries: () -> Unit = {},
+    onNavigateSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE) }
@@ -85,11 +94,21 @@ fun LiveTvScreen(
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     val scope = rememberCoroutineScope()
 
+    var activeNavTab by remember(onlyCatchupChannels) {
+        mutableStateOf(if (onlyCatchupChannels) "CATCHUP" else "LIVE_TV")
+    }
+    var favoriteIds by remember {
+        mutableStateOf(prefs.getStringSet("favorite_channel_ids", emptySet()) ?: emptySet())
+    }
     var selectedCategoryId by remember { mutableStateOf("ALL") }
     var searchQuery by remember { mutableStateOf("") }
 
-    val baseChannels = remember(channels, onlyCatchupChannels) {
-        if (onlyCatchupChannels) channels.filter { it.hasCatchup } else channels
+    val baseChannels = remember(channels, activeNavTab, favoriteIds) {
+        when (activeNavTab) {
+            "CATCHUP" -> channels.filter { it.hasCatchup }
+            "FAVORITES" -> channels.filter { favoriteIds.contains(it.streamId.toString()) }
+            else -> channels
+        }
     }
 
     val filteredChannels = remember(baseChannels, selectedCategoryId, searchQuery) {
@@ -144,6 +163,16 @@ fun LiveTvScreen(
         }
     }
 
+    fun toggleFavorite(channel: ChannelItem?) {
+        val ch = channel ?: return
+        val idStr = ch.streamId.toString()
+        val updated = favoriteIds.toMutableSet().apply {
+            if (contains(idStr)) remove(idStr) else add(idStr)
+        }
+        favoriteIds = updated
+        prefs.edit().putStringSet("favorite_channel_ids", updated).apply()
+    }
+
     fun switchChannel(delta: Int) {
         if (filteredChannels.isEmpty()) return
         val currentIdx = filteredChannels.indexOfFirst { it.streamId == selectedChannel?.streamId }
@@ -192,7 +221,6 @@ fun LiveTvScreen(
             else -> onBack()
         }
     }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -224,9 +252,23 @@ fun LiveTvScreen(
                     onOpenMenu = { showRightDrawer = true },
                     onExitFullscreen = { isFullscreen = false }
                 )
-            } isPortrait -> {
+            }
+            isPortrait -> {
                 PortraitLiveTvBody(
                     exoPlayer = exoPlayer,
+                    activeNavTab = activeNavTab,
+                    onSelectNavTab = { tab ->
+                        when (tab) {
+                            "HOME" -> onNavigateHome()
+                            "MOVIES" -> onNavigateMovies()
+                            "SERIES" -> onNavigateSeries()
+                            "SETTINGS" -> onNavigateSettings()
+                            else -> {
+                                activeNavTab = tab
+                                selectedCategoryId = "ALL"
+                            }
+                        }
+                    },
                     categories = categories,
                     selectedCategoryId = selectedCategoryId,
                     onSelectCategory = { selectedCategoryId = it },
@@ -237,7 +279,6 @@ fun LiveTvScreen(
                     },
                     searchQuery = searchQuery,
                     onSearchChange = { searchQuery = it },
-                    onlyCatchup = onlyCatchupChannels,
                     showBadge = catchupEnabled && showCatchupBadge,
                     showChannelNumbers = showChannelNumbers,
                     onToggleFullscreen = { isFullscreen = true }
@@ -246,22 +287,36 @@ fun LiveTvScreen(
             else -> {
                 LandscapeLiveTvBody(
                     exoPlayer = exoPlayer,
+                    activeNavTab = activeNavTab,
+                    onSelectNavTab = { tab ->
+                        when (tab) {
+                            "HOME" -> onNavigateHome()
+                            "MOVIES" -> onNavigateMovies()
+                            "SERIES" -> onNavigateSeries()
+                            "SETTINGS" -> onNavigateSettings()
+                            else -> {
+                                activeNavTab = tab
+                                selectedCategoryId = "ALL"
+                            }
+                        }
+                    },
                     categories = categories,
                     selectedCategoryId = selectedCategoryId,
                     onSelectCategory = { selectedCategoryId = it },
                     channels = filteredChannels,
                     selectedChannel = selectedChannel,
+                    isFavorite = selectedChannel != null && favoriteIds.contains(selectedChannel?.streamId.toString()),
+                    onToggleFavorite = { toggleFavorite(selectedChannel) },
                     onSelectChannel = { ch ->
                         if (selectedChannel == ch) {
-                            if (onlyCatchupChannels) loadCatchupForSelected() else isFullscreen = true
+                            if (activeNavTab == "CATCHUP") loadCatchupForSelected() else isFullscreen = true
                         } else {
                             selectedChannel = ch
-                            if (onlyCatchupChannels) loadCatchupForSelected()
+                            if (activeNavTab == "CATCHUP") loadCatchupForSelected()
                         }
                     },
                     searchQuery = searchQuery,
                     onSearchChange = { searchQuery = it },
-                    onlyCatchup = onlyCatchupChannels,
                     activeCatchupTitle = activeCatchupTitle,
                     showBadge = catchupEnabled && showCatchupBadge,
                     showChannelNumbers = showChannelNumbers,
@@ -323,9 +378,83 @@ fun LiveTvScreen(
     }
 }
 
+private data class NavTabItem(val id: String, val label: String, val icon: ImageVector)
+
+private val LeftNavTabs = listOf(
+    NavTabItem("HOME", "Ana Sayfa", Icons.Default.Home),
+    NavTabItem("LIVE_TV", "Canlı TV", Icons.Default.LiveTv),
+    NavTabItem("MOVIES", "Film", Icons.Default.Movie),
+    NavTabItem("SERIES", "Dizi", Icons.Default.VideoLibrary),
+    NavTabItem("CATCHUP", "Catch-Up", Icons.Default.History),
+    NavTabItem("FAVORITES", "Favoriler", Icons.Default.Star),
+    NavTabItem("SETTINGS", "Ayarlar", Icons.Default.Settings)
+)
+
+@Composable
+private fun LeftNavigationSidebar(
+    activeTab: String,
+    onSelectTab: (String) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier
+            .width(96.dp)
+            .fillMaxHeight()
+            .background(NavRailDarkBlue, RoundedCornerShape(12.dp))
+            .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(12.dp))
+            .padding(vertical = 8.dp, horizontal = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        items(LeftNavTabs) { tab ->
+            var isFocused by remember { mutableStateOf(false) }
+            val isSelected = activeTab == tab.id
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        when {
+                            isFocused -> AquaAccent.copy(alpha = 0.28f)
+                            isSelected -> Color(0xFF1E3A8A)
+                            else -> Color.Transparent
+                        },
+                        RoundedCornerShape(10.dp)
+                    )
+                    .border(
+                        if (isFocused) 1.5.dp else if (isSelected) 1.dp else 0.dp,
+                        if (isFocused || isSelected) AquaAccent else Color.Transparent,
+                        RoundedCornerShape(10.dp)
+                    )
+                    .onFocusChanged { isFocused = it.isFocused }
+                    .focusable()
+                    .clickable { onSelectTab(tab.id) }
+                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = tab.icon,
+                    contentDescription = tab.label,
+                    tint = if (isSelected || isFocused) AquaAccent else TextSecondary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = tab.label,
+                    color = if (isSelected || isFocused) Color.White else TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
 @Composable
 private fun PortraitLiveTvBody(
     exoPlayer: ExoPlayer,
+    activeNavTab: String,
+    onSelectNavTab: (String) -> Unit,
     categories: List<CategoryItem>,
     selectedCategoryId: String,
     onSelectCategory: (String) -> Unit,
@@ -334,7 +463,6 @@ private fun PortraitLiveTvBody(
     onSelectChannel: (ChannelItem) -> Unit,
     searchQuery: String,
     onSearchChange: (String) -> Unit,
-    onlyCatchup: Boolean,
     showBadge: Boolean,
     showChannelNumbers: Boolean,
     onToggleFullscreen: () -> Unit
@@ -343,7 +471,7 @@ private fun PortraitLiveTvBody(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp)
+                .height(190.dp)
                 .background(Color.Black, RoundedCornerShape(12.dp))
                 .border(1.5.dp, AquaAccent, RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp))
@@ -358,9 +486,9 @@ private fun PortraitLiveTvBody(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchChange,
-            placeholder = { Text(if (onlyCatchup) "Catch-Up kanalı ara..." else "Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
+            placeholder = { Text("Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = AquaAccent,
@@ -372,11 +500,15 @@ private fun PortraitLiveTvBody(
             )
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxSize()) {
+        Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LeftNavigationSidebar(
+                activeTab = activeNavTab,
+                onSelectTab = onSelectNavTab
+            )
             if (categories.isNotEmpty()) {
                 LazyColumn(
                     modifier = Modifier
-                        .weight(0.36f)
+                        .weight(0.35f)
                         .fillMaxHeight()
                         .background(SidebarDarkBlue, RoundedCornerShape(10.dp))
                         .padding(4.dp)
@@ -401,9 +533,8 @@ private fun PortraitLiveTvBody(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
             }
-            LazyColumn(modifier = Modifier.weight(0.64f).fillMaxHeight()) {
+            LazyColumn(modifier = Modifier.weight(0.65f).fillMaxHeight()) {
                 items(channels) { channel ->
                     val isSelected = selectedChannel == channel
                     Row(
@@ -412,24 +543,24 @@ private fun PortraitLiveTvBody(
                             .padding(vertical = 3.dp)
                             .background(if (isSelected) Color(0xFF1E3A8A) else CardDarkBlue, RoundedCornerShape(8.dp))
                             .clickable { onSelectChannel(channel) }
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                            .padding(horizontal = 8.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (showChannelNumbers) {
-                            Text(channel.number.toString(), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(30.dp))
+                            Text(channel.number.toString(), color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(28.dp))
                         }
-                        AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(26.dp).padding(end = 6.dp))
+                        AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(24.dp).padding(end = 6.dp))
                         Text(
                             text = channel.name,
                             color = Color.White,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         if (showBadge && channel.hasCatchup) {
-                            Text("⏪", fontSize = 12.sp)
+                            Text("⏪", fontSize = 11.sp)
                         }
                     }
                 }
@@ -441,26 +572,34 @@ private fun PortraitLiveTvBody(
 @Composable
 private fun LandscapeLiveTvBody(
     exoPlayer: ExoPlayer,
+    activeNavTab: String,
+    onSelectNavTab: (String) -> Unit,
     categories: List<CategoryItem>,
     selectedCategoryId: String,
     onSelectCategory: (String) -> Unit,
     channels: List<ChannelItem>,
     selectedChannel: ChannelItem?,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onSelectChannel: (ChannelItem) -> Unit,
     searchQuery: String,
     onSearchChange: (String) -> Unit,
-    onlyCatchup: Boolean,
     activeCatchupTitle: String?,
     showBadge: Boolean,
     showChannelNumbers: Boolean,
     onToggleFullscreen: () -> Unit,
     onOpenOptions: () -> Unit
 ) {
-    Row(modifier = Modifier.fillMaxSize().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(modifier = Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LeftNavigationSidebar(
+            activeTab = activeNavTab,
+            onSelectTab = onSelectNavTab
+        )
+
         if (categories.isNotEmpty()) {
             LazyColumn(
                 modifier = Modifier
-                    .weight(0.22f)
+                    .weight(0.20f)
                     .fillMaxHeight()
                     .background(SidebarDarkBlue, RoundedCornerShape(12.dp))
                     .padding(6.dp)
@@ -498,11 +637,11 @@ private fun LandscapeLiveTvBody(
             }
         }
 
-        Column(modifier = Modifier.weight(0.38f).fillMaxHeight()) {
+        Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text(if (onlyCatchup) "Catch-Up kanalı ara..." else "Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
+                placeholder = { Text("Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(10.dp),
@@ -533,34 +672,7 @@ private fun LandscapeLiveTvBody(
                                 RoundedCornerShape(8.dp)
                             )
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
-                            .onFocusChanged { isFocused = it.isFocused }
-                            .focusable()
-                            .clickable { onSelectChannel(channel) }
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (showChannelNumbers) {
-                            Text(channel.number.toString(), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(32.dp))
-                        }
-                        AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(28.dp).padding(end = 8.dp))
-                        Text(
-                            text = channel.name,
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (showBadge && channel.hasCatchup) {
-                            Text("⏪", fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-        }
-
-        Column(modifier = Modifier.weight(0.40f).fillMaxHeight()) {
+Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
             var playerFocused by remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
@@ -578,18 +690,18 @@ private fun LandscapeLiveTvBody(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(CardDarkBlue, RoundedCornerShape(12.dp))
                     .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
-                    .padding(14.dp)
+                    .padding(12.dp)
             ) {
                 Text(
                     text = selectedChannel?.name ?: "Kanal Seçilmedi",
                     color = AquaAccent,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -598,10 +710,12 @@ private fun LandscapeLiveTvBody(
                 Text(
                     text = activeCatchupTitle ?: (selectedChannel?.currentProgram ?: "Canlı Yayın"),
                     color = Color.White,
-                    fontSize = 14.sp
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     var fsBtnFocused by remember { mutableStateOf(false) }
                     Box(
                         modifier = Modifier
@@ -610,9 +724,27 @@ private fun LandscapeLiveTvBody(
                             .onFocusChanged { fsBtnFocused = it.isFocused }
                             .focusable()
                             .clickable { onToggleFullscreen() }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
-                        Text("⛶ Tam Ekran", color = if (fsBtnFocused) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("⛶ Tam Ekran", color = if (fsBtnFocused) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    var favBtnFocused by remember { mutableStateOf(false) }
+                    Box(
+                        modifier = Modifier
+                            .background(if (favBtnFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(8.dp))
+                            .border(1.dp, if (favBtnFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
+                            .onFocusChanged { favBtnFocused = it.isFocused }
+                            .focusable()
+                            .clickable { onToggleFavorite() }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = if (isFavorite) "★ Favori" else "☆ Favori",
+                            color = if (favBtnFocused) Color.Black else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
 
                     var optBtnFocused by remember { mutableStateOf(false) }
@@ -623,9 +755,9 @@ private fun LandscapeLiveTvBody(
                             .onFocusChanged { optBtnFocused = it.isFocused }
                             .focusable()
                             .clickable { onOpenOptions() }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
-                        Text("☰ Menü", color = if (optBtnFocused) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("☰ Menü", color = if (optBtnFocused) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
