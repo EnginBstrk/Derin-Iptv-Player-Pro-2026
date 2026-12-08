@@ -232,14 +232,14 @@ fun FullScreenMediaPlayer(
                         Key.Menu -> {
                             onOpenMenu(); true
                         }
-                                                Key.Back -> {
+                                                                       Key.Back -> {
                             when {
                                 activeDialog != null -> { activeDialog = null; true }
                                 showControls -> { showControls = false; true }
                                 else -> { onExitFullscreen(); true }
                             }
                         }
-                                              else -> false
+                        else -> false
                     }
                 } else {
                     false
@@ -252,3 +252,203 @@ fun FullScreenMediaPlayer(
                 PlayerView(ctx).apply {
                     player = exoPlayer
                     useController = false
+                    resizeMode = when (aspectRatioMode) {
+                        "Sığdır" -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        "Genişlet" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                        else -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        if (showControls) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .background(Color(0xCC0A1120))
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    if (subtitle.isNotBlank()) {
+                        Text(subtitle, color = Color(0xFF00D2FF), fontSize = 13.sp)
+                    }
+                }
+                OsdButton("☰ Seçenekler", onClick = onOpenMenu)
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(Color(0xDD0A1120))
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
+            ) {
+                if (duration > 0L) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(formatMillis(currentPos), color = Color.White, fontSize = 12.sp)
+                        Slider(
+                            value = (currentPos.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
+                            onValueChange = { frac -> exoPlayer.seekTo((frac * duration).toLong()) },
+                            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color(0xFF00D2FF),
+                                activeTrackColor = Color(0xFF00D2FF)
+                            )
+                        )
+                        Text(formatMillis(duration), color = Color.White, fontSize = 12.sp)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (isLiveTv) {
+                        OsdButton("▲ Kanal+", onClick = onChannelUp)
+                        OsdButton("▼ Kanal-", onClick = onChannelDown)
+                    }
+                    OsdButton("⏪ -10sn", onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000).coerceAtLeast(0L)) })
+                    OsdButton(
+                        text = if (isPlaying) "⏸ Duraklat" else "▶ Oynat",
+                        modifier = Modifier.focusRequester(playPauseFocus),
+                        onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
+                    )
+                    OsdButton("⏩ +10sn", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
+                    OsdButton("⚙ Kalite", onClick = { activeDialog = "QUALITY" })
+                    OsdButton("🔊 Ses", onClick = { activeDialog = "AUDIO" })
+                    OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
+                }
+            }
+        }
+
+        if (activeDialog != null) {
+            TrackSelectionDialog(
+                exoPlayer = exoPlayer,
+                mode = activeDialog!!,
+                onDismiss = { activeDialog = null }
+            )
+        }
+    }
+}
+
+@Composable
+private fun OsdButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var isFocused by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier
+            .background(if (isFocused) Color(0xFF00D2FF) else Color(0xFF131E36), RoundedCornerShape(8.dp))
+            .border(1.5.dp, if (isFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
+            .onFocusChanged { isFocused = it.isFocused }
+            .focusable()
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = text,
+            color = if (isFocused) Color.Black else Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun TrackSelectionDialog(exoPlayer: ExoPlayer, mode: String, onDismiss: () -> Unit) {
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { try { firstFocus.requestFocus() } catch (_: Exception) {} }
+
+    val options: List<Pair<String, () -> Unit>> = when (mode) {
+        "QUALITY" -> listOf(
+            "Otomatik (En İyi)" to {
+                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().clearVideoSizeConstraints().build()
+            },
+            "1080p Full HD" to {
+                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setMaxVideoSize(1920, 1080).build()
+            },
+            "720p HD" to {
+                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setMaxVideoSize(1280, 720).build()
+            },
+            "480p SD (Düşük Veri)" to {
+                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setMaxVideoSize(854, 480).build()
+            }
+        )
+        "AUDIO" -> {
+            val audioGroups = exoPlayer.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+            if (audioGroups.isEmpty()) listOf("Varsayılan Ses İzi" to {})
+            else audioGroups.mapIndexed { idx, group ->
+                val lang = group.mediaTrackGroup.getFormat(0).language ?: "Ses #${idx + 1}"
+                "Ses İzi: ${lang.uppercase()}" to {
+                    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
+                }
+            }
+        }
+        else -> {
+            val textGroups = exoPlayer.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+            val list = mutableListOf<Pair<String, () -> Unit>>("Altyazıyı Kapat" to {
+                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+            })
+            textGroups.forEachIndexed { idx, group ->
+                val lang = group.mediaTrackGroup.getFormat(0).language ?: "Altyazı #${idx + 1}"
+                list.add("Altyazı: ${lang.uppercase()}" to {
+                    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
+                })
+            }
+            list
+        }
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color(0xAA000000)).clickable { onDismiss() },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .width(340.dp)
+                .background(Color(0xFF0F172A), RoundedCornerShape(14.dp))
+                .border(1.5.dp, Color(0xFF00D2FF), RoundedCornerShape(14.dp))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = when (mode) {
+                    "QUALITY" -> "Görüntü Kalitesi"
+                    "AUDIO" -> "Ses Dili"
+                    else -> "Altyazı Seçimi"
+                },
+                color = Color(0xFF00D2FF),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            options.forEachIndexed { index, (label, action) ->
+                var isFocused by remember { mutableStateOf(false) }
+                Box(
+                    modifier = (if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
+                        .fillMaxWidth()
+                        .background(if (isFocused) Color(0xFF1E3A8A) else Color(0xFF131E36), RoundedCornerShape(8.dp))
+                        .border(1.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
+                        .onFocusChanged { isFocused = it.isFocused }
+                        .focusable()
+                        .clickable { action(); onDismiss() }
+                        .padding(12.dp)
+                ) {
+                    Text(label, color = Color.White, fontSize = 14.sp)
+                }
+            }
+        }
+    }
+}
+
+private fun formatMillis(ms: Long): String {
+    val totalSec = ms / 1000
+    val h = totalSec / 3600
+    val m = (totalSec % 3600) / 60
