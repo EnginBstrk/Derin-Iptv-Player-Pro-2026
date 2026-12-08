@@ -232,7 +232,31 @@ fun LiveTvScreen(
         activeCatchupTitle = "⏪ ARŞİV: ${prog.title} (${prog.startFormatted})"
         exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
         exoPlayer.prepare()
- Box(
+        exoPlayer.playWhenReady = true
+        showCatchupPanel = false
+        isFullscreen = true
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { exoPlayer.release() }
+    }
+
+    BackHandler {
+        when {
+            showCatchupPanel -> showCatchupPanel = false
+            showRightDrawer -> showRightDrawer = false
+            isFullscreen -> {
+                isFullscreen = false
+                focusColumn(2)
+            }
+            focusedColumn == 3 -> focusColumn(2)
+            focusedColumn == 2 -> focusColumn(if (categories.isNotEmpty()) 1 else 0)
+            focusedColumn == 1 -> focusColumn(0)
+            else -> onBack()
+        }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(BgDarkBlue)
@@ -839,35 +863,6 @@ private fun LandscapeLiveTvBody(
     }
 }
 
-@Composable
-private fun CatchupOverlayDialog(
-    channelName: String,
-    isPortrait: Boolean,
-    isLoading: Boolean,
-    programs: List<CatchupProgram>,
-    onPlay: (CatchupProgram) -> Unit,
-    onClose: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xD9000000))
-            .clickable { onClose() },
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(if (isPortrait) 0.92f else 0.58f)
-                .fillMaxHeight(0.82f)
-                .background(CardDarkBlue, RoundedCornerShape(16.dp))
-                .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
-                .clickable(enabled = false) {}
-                .padding(16.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "⏪ $channelName - Geçmiş Yayınlar", 
-                    @Composable
 @Composable
 private fun CatchupOverlayDialog(
     channelName: String,
