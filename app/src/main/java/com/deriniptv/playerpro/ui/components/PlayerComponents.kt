@@ -3,6 +3,7 @@ package com.deriniptv.playerpro.ui.components
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.OptIn
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
