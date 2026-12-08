@@ -225,7 +225,7 @@ fun LiveTvScreen(
                     onExitFullscreen = { isFullscreen = false }
                 )
             }
-            isPortrait -> {
+                        isPortrait -> {
                 PortraitLiveTvBody(
                     exoPlayer = exoPlayer,
                     categories = categories,
@@ -244,3 +244,4 @@ fun LiveTvScreen(
                     onToggleFullscreen = { isFullscreen = true }
                 )
             }
+            else -> {
