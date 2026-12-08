@@ -172,14 +172,18 @@ fun FullScreenMediaPlayer(
     onChannelUp: () -> Unit = {},
     onChannelDown: () -> Unit = {},
     onOpenMenu: () -> Unit = {},
-    onExitFullscreen: () -> Unit = {}
+    onExitFullscreen: () -> Unit
 ) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE) }
+    val aspectModes = listOf("Doldur (kırp)", "Sığdır", "Genişlet")
+    var currentAspectMode by remember(aspectRatioMode) { mutableStateOf(aspectRatioMode) }
+
     var showControls by remember { mutableStateOf(true) }
+    var activeDialog by remember { mutableStateOf<String?>(null) } // "QUALITY", "AUDIO", "SUBTITLE"
     var isPlaying by remember { mutableStateOf(exoPlayer.isPlaying) }
     var currentPos by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
-    var activeDialog by remember { mutableStateOf<String?>(null) }
-
     val playPauseFocus = remember { FocusRequester() }
 
     LaunchedEffect(exoPlayer) {
@@ -246,17 +250,18 @@ fun FullScreenMediaPlayer(
                 }
             }
             .clickable { showControls = !showControls }
-    ) {
-        AndroidView(
+    ) {        AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     player = exoPlayer
                     useController = false
-                    resizeMode = when (aspectRatioMode) {
-                        "Sığdır" -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        "Genişlet" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                        else -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    }
+                }
+            },
+            update = { view ->
+                view.resizeMode = when (currentAspectMode) {
+                    "Sığdır" -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    "Genişlet" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 }
             },
             modifier = Modifier.fillMaxSize()
@@ -277,7 +282,6 @@ fun FullScreenMediaPlayer(
                         Text(subtitle, color = Color(0xFF00D2FF), fontSize = 13.sp)
                     }
                 }
-                OsdButton("☰ Seçenekler", onClick = onOpenMenu)
             }
 
             Column(
@@ -305,7 +309,7 @@ fun FullScreenMediaPlayer(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (isLiveTv) {
@@ -319,6 +323,14 @@ fun FullScreenMediaPlayer(
                         onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
                     )
                     OsdButton("⏩ +10sn", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
+                    OsdButton(
+                        text = "📐 ${currentAspectMode.substringBefore(" ")}",
+                        onClick = {
+                            val nextIdx = (aspectModes.indexOf(currentAspectMode) + 1) % aspectModes.size
+                            currentAspectMode = aspectModes[nextIdx]
+                            prefs.edit().putString("aspect_ratio", currentAspectMode).apply()
+                        }
+                    )
                     OsdButton("⚙ Kalite", onClick = { activeDialog = "QUALITY" })
                     OsdButton("🔊 Ses", onClick = { activeDialog = "AUDIO" })
                     OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
