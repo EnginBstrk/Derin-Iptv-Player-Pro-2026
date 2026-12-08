@@ -1,6 +1,5 @@
 package com.deriniptv.playerpro.ui.settings
 
-import com.deriniptv.playerpro.data.repository.XtreamRepository
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
@@ -26,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.deriniptv.playerpro.data.repository.XtreamRepository
 import com.deriniptv.playerpro.ui.theme.*
 
 data class SettingOption(
@@ -137,7 +137,6 @@ fun SettingsScreen(onEditLogin: () -> Unit, onBack: () -> Unit) {
             )
         )
     }
-
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -148,7 +147,46 @@ fun SettingsScreen(onEditLogin: () -> Unit, onBack: () -> Unit) {
             Text("DERİN IPTV PRO 2026", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text("Ayarlar", color = Color.White, fontSize = if (isPortrait) 24.sp else 32.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(14.dp))
-                                   LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(categories) { category ->
+                    var isFocused by remember { mutableStateOf(false) }
+                    val isSelected = selectedCategory == category
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                color = when {
+                                    isFocused -> FocusedBlue
+                                    isSelected -> CardDarkBlue
+                                    else -> Color.Transparent
+                                },
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
+                            .onFocusChanged { isFocused = it.isFocused }
+                            .focusable()
+                            .clickable { selectedCategory = category }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = category,
+                            color = Color.White,
+                            fontSize = if (isPortrait) 14.sp else 16.sp,
+                            fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        Column(modifier = Modifier.weight(if (isPortrait) 0.62f else 0.68f).fillMaxHeight()) {
+            Text(selectedCategory, color = Color.White, fontSize = if (isPortrait) 20.sp else 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(14.dp))
+            val currentOptions = settingsMap[selectedCategory] ?: emptyList()
+
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(currentOptions, key = { it.key }) { opt ->
                     var isFocused by remember { mutableStateOf(false) }
                     var toggleState by remember(opt.key) {
@@ -197,7 +235,7 @@ fun SettingsScreen(onEditLogin: () -> Unit, onBack: () -> Unit) {
                                     }
                                 }
                             }
-                                                       .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
