@@ -418,7 +418,7 @@ fun LiveTvScreen(
                         else -> showRightDrawer = false
                     }
                 },
-                onDismiss = { showRightDrawer = false }
+                               onDismiss = { showRightDrawer = false }
             )
         }
     }
@@ -868,6 +868,7 @@ private fun CatchupOverlayDialog(
                 Text(
                     text = "⏪ $channelName - Geçmiş Yayınlar", 
                     @Composable
+@Composable
 private fun CatchupOverlayDialog(
     channelName: String,
     isPortrait: Boolean,
