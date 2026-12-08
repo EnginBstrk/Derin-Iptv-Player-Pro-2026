@@ -479,7 +479,55 @@ private fun LeftNavigationSidebar(
     ) {
         items(LeftNavTabs) { tab ->
             var isFocused by remember { mutableStateOf(false) }
-            @Composable
+            val isSelected = activeTab == tab.id
+            val itemFocusMod = if (isSelected) Modifier.focusRequester(navColumnFocus) else Modifier
+
+            Column(
+                modifier = itemFocusMod
+                    .fillMaxWidth()
+                    .background(
+                        when {
+                            isFocused -> AquaAccent.copy(alpha = 0.28f)
+                            isSelected -> Color(0xFF1E3A8A)
+                            else -> Color.Transparent
+                        },
+                        RoundedCornerShape(10.dp)
+                    )
+                    .border(
+                        if (isFocused) 1.5.dp else if (isSelected) 1.dp else 0.dp,
+                        if (isFocused || isSelected) AquaAccent else Color.Transparent,
+                        RoundedCornerShape(10.dp)
+                    )
+                    .onFocusChanged {
+                        isFocused = it.isFocused
+                        if (it.isFocused) onFocused()
+                    }
+                    .focusable()
+                    .clickable { onSelectTab(tab.id) }
+                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = tab.icon,
+                    contentDescription = tab.label,
+                    tint = if (isSelected || isFocused) AquaAccent else TextSecondary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = tab.label,
+                    color = if (isSelected || isFocused) Color.White else TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PortraitLiveTvBody(
     exoPlayer: ExoPlayer,
     activeNavTab: String,
