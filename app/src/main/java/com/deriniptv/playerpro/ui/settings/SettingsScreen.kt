@@ -1,5 +1,6 @@
 package com.deriniptv.playerpro.ui.settings
 
+import com.deriniptv.playerpro.data.repository.XtreamRepository
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
@@ -147,37 +148,93 @@ fun SettingsScreen(onEditLogin: () -> Unit, onBack: () -> Unit) {
             Text("DERİN IPTV PRO 2026", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text("Ayarlar", color = Color.White, fontSize = if (isPortrait) 24.sp else 32.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(14.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(categories) { category ->
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(currentOptions, key = { it.key }) { opt ->
                     var isFocused by remember { mutableStateOf(false) }
-                    val isSelected = selectedCategory == category
-                    Box(
+                    var toggleState by remember(opt.key) {
+                        mutableStateOf(prefs.getSafeBoolean(opt.key, true))
+                    }
+                    var currentChoice by remember(opt.key) {
+                        mutableStateOf(prefs.getSafeString(opt.key, opt.defaultValue))
+                    }
+
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                color = when {
-                                    isFocused -> FocusedBlue
-                                    isSelected -> CardDarkBlue
-                                    else -> Color.Transparent
+                            .background(if (isFocused) FocusedBlue else CardDarkBlue.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
+                            .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
+                            .onFocusChanged { isFocused = it.isFocused }
+                            .focusable()
+                            .clickable {
+                                when {
+                                    opt.key == "edit_login" -> onEditLogin()
+                                    opt.key == "backup" -> {
+                                        currentChoice = "Yedeklendi ✓"
+                                        prefs.edit().putString(opt.key, currentChoice).apply()
+                                        Toast.makeText(context, "Ayarlar yedeklendi", Toast.LENGTH_SHORT).show()
+                                    }
+                                    opt.isToggle -> {
+                                        toggleState = !toggleState
+                                        prefs.edit().putBoolean(opt.key, toggleState).apply()
+                                        if (opt.key == "epg_enabled") {
+                                            XtreamRepository.clearEpgCache()
+                                            Toast.makeText(
+                                                context,
+                                                if (toggleState) "Program rehberi (EPG) aktif edildi" else "Program rehberi (EPG) kapatıldı",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                    opt.choices.isNotEmpty() -> {
+                                        val idx = opt.choices.indexOf(currentChoice).coerceAtLeast(0)
+                                        val next = opt.choices[(idx + 1) % opt.choices.size]
+                                        currentChoice = next
+                                        prefs.edit().putString(opt.key, next).apply()
+                                        if (opt.key == "epg_cache" || opt.key == "epg_days") {
+                                            XtreamRepository.clearEpgCache()
+                                            Toast.makeText(context, "${opt.title}: $next", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(opt.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(opt.description, color = TextSecondary, fontSize = 12.sp)
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        if (opt.isToggle) {
+                            Switch(
+                                checked = toggleState,
+                                onCheckedChange = {
+                                    toggleState = it
+                                    prefs.edit().putBoolean(opt.key, it).apply()
+                                    if (opt.key == "epg_enabled") {
+                                        XtreamRepository.clearEpgCache()
+                                    }
                                 },
-shape = RoundedCornerShape(8.dp)
-)
-.border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
-.onFocusChanged { isFocused = it.isFocused }
-.focusable()
-.clickable { selectedCategory = category }
-.padding(horizontal = 12.dp, vertical = 10.dp)
-) {
-Text(
-text = category,
-color = Color.White,
-fontSize = if (isPortrait) 14.sp else 16.sp,
-fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Normal
-)
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = AquaAccent
+                                )
+                            )
+                        } else {
+                            Text(
+                                text = currentChoice,
+                                color = AquaAccent,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
-}
-}
-}
+
 Spacer(modifier = Modifier.width(16.dp))
 Column(modifier = Modifier.weight(if (isPortrait) 0.62f else 0.68f).fillMaxHeight()) {
 Text(selectedCategory, color = Color.White, fontSize = if (isPortrait) 20.sp else 26.sp, fontWeight = FontWeight.Bold)
