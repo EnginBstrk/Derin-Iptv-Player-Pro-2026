@@ -22,6 +22,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -93,6 +95,32 @@ fun LiveTvScreen(
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     val scope = rememberCoroutineScope()
+
+    // Sütun Odakları: 0 = Sol Navigasyon, 1 = Kategori Grupları, 2 = Kanal Listesi, 3 = Sağ Önizleme
+    var focusedColumn by remember { mutableIntStateOf(1) }
+    val navColumnFocus = remember { FocusRequester() }
+    val categoryColumnFocus = remember { FocusRequester() }
+    val channelColumnFocus = remember { FocusRequester() }
+    val previewColumnFocus = remember { FocusRequester() }
+
+    fun focusColumn(col: Int) {
+        val targetCol = when {
+            col <= 0 -> 0
+            col == 1 && categories.isEmpty() -> 2
+            col >= 3 && isPortrait -> 2
+            col >= 3 -> 3
+            else -> col
+        }
+        focusedColumn = targetCol
+        try {
+            when (targetCol) {
+                0 -> navColumnFocus.requestFocus()
+                1 -> categoryColumnFocus.requestFocus()
+                2 -> channelColumnFocus.requestFocus()
+                3 -> previewColumnFocus.requestFocus()
+            }
+        } catch (_: Exception) {}
+    }
 
     var activeNavTab by remember(onlyCatchupChannels) {
         mutableStateOf(if (onlyCatchupChannels) "CATCHUP" else "LIVE_TV")
@@ -204,33 +232,31 @@ fun LiveTvScreen(
         activeCatchupTitle = "⏪ ARŞİV: ${prog.title} (${prog.startFormatted})"
         exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
         exoPlayer.prepare()
-        exoPlayer.playWhenReady = true
-        showCatchupPanel = false
-        isFullscreen = true
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { exoPlayer.release() }
-    }
-
-    BackHandler {
-        when {
-            showCatchupPanel -> showCatchupPanel = false
-            showRightDrawer -> showRightDrawer = false
-            isFullscreen -> isFullscreen = false
-            else -> onBack()
-        }
-    }
-    Box(
+ Box(
         modifier = Modifier
             .fillMaxSize()
             .background(BgDarkBlue)
             .onPreviewKeyEvent { keyEvent ->
-                if (keyEvent.type == KeyEventType.KeyDown && !showRightDrawer && !showCatchupPanel) {
+                if (keyEvent.type == KeyEventType.KeyDown && !showRightDrawer && !showCatchupPanel && !isFullscreen) {
                     when (keyEvent.key) {
                         Key.Menu -> {
                             showRightDrawer = true
                             true
+                        }
+                        Key.DirectionLeft -> {
+                            if (focusedColumn > 0) {
+                                val prevCol = if (focusedColumn == 2 && categories.isEmpty()) 0 else focusedColumn - 1
+                                focusColumn(prevCol)
+                                true
+                            } else false
+                        }
+                        Key.DirectionRight -> {
+                            val maxCol = if (isPortrait) 2 else 3
+                            if (focusedColumn < maxCol) {
+                                val nextCol = if (focusedColumn == 0 && categories.isEmpty()) 2 else focusedColumn + 1
+                                focusColumn(nextCol)
+                                true
+                            } else false
                         }
                         else -> false
                     }
@@ -250,7 +276,10 @@ fun LiveTvScreen(
                     onChannelUp = { switchChannel(-1) },
                     onChannelDown = { switchChannel(1) },
                     onOpenMenu = { showRightDrawer = true },
-                    onExitFullscreen = { isFullscreen = false }
+                    onExitFullscreen = {
+                        isFullscreen = false
+                        focusColumn(2)
+                    }
                 )
             }
             isPortrait -> {
@@ -266,12 +295,20 @@ fun LiveTvScreen(
                             else -> {
                                 activeNavTab = tab
                                 selectedCategoryId = "ALL"
+                                focusColumn(if (categories.isNotEmpty()) 1 else 2)
                             }
                         }
                     },
+                    navColumnFocus = navColumnFocus,
+                    categoryColumnFocus = categoryColumnFocus,
+                    channelColumnFocus = channelColumnFocus,
+                    onColumnFocused = { focusedColumn = it },
                     categories = categories,
                     selectedCategoryId = selectedCategoryId,
-                    onSelectCategory = { selectedCategoryId = it },
+                    onSelectCategory = {
+                        selectedCategoryId = it
+                        focusColumn(2)
+                    },
                     channels = filteredChannels,
                     selectedChannel = selectedChannel,
                     onSelectChannel = { ch ->
@@ -297,12 +334,21 @@ fun LiveTvScreen(
                             else -> {
                                 activeNavTab = tab
                                 selectedCategoryId = "ALL"
+                                focusColumn(if (categories.isNotEmpty()) 1 else 2)
                             }
                         }
                     },
+                    navColumnFocus = navColumnFocus,
+                    categoryColumnFocus = categoryColumnFocus,
+                    channelColumnFocus = channelColumnFocus,
+                    previewColumnFocus = previewColumnFocus,
+                    onColumnFocused = { focusedColumn = it },
                     categories = categories,
                     selectedCategoryId = selectedCategoryId,
-                    onSelectCategory = { selectedCategoryId = it },
+                    onSelectCategory = {
+                        selectedCategoryId = it
+                        focusColumn(2)
+                    },
                     channels = filteredChannels,
                     selectedChannel = selectedChannel,
                     isFavorite = selectedChannel != null && favoriteIds.contains(selectedChannel?.streamId.toString()),
@@ -393,6 +439,8 @@ private val LeftNavTabs = listOf(
 @Composable
 private fun LeftNavigationSidebar(
     activeTab: String,
+    navColumnFocus: FocusRequester,
+    onFocused: () -> Unit,
     onSelectTab: (String) -> Unit
 ) {
     LazyColumn(
@@ -407,54 +455,15 @@ private fun LeftNavigationSidebar(
     ) {
         items(LeftNavTabs) { tab ->
             var isFocused by remember { mutableStateOf(false) }
-            val isSelected = activeTab == tab.id
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        when {
-                            isFocused -> AquaAccent.copy(alpha = 0.28f)
-                            isSelected -> Color(0xFF1E3A8A)
-                            else -> Color.Transparent
-                        },
-                        RoundedCornerShape(10.dp)
-                    )
-                    .border(
-                        if (isFocused) 1.5.dp else if (isSelected) 1.dp else 0.dp,
-                        if (isFocused || isSelected) AquaAccent else Color.Transparent,
-                        RoundedCornerShape(10.dp)
-                    )
-                    .onFocusChanged { isFocused = it.isFocused }
-                    .focusable()
-                    .clickable { onSelectTab(tab.id) }
-                    .padding(vertical = 10.dp, horizontal = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    imageVector = tab.icon,
-                    contentDescription = tab.label,
-                    tint = if (isSelected || isFocused) AquaAccent else TextSecondary,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = tab.label,
-                    color = if (isSelected || isFocused) Color.White else TextSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-@Composable
+            @Composable
 private fun PortraitLiveTvBody(
     exoPlayer: ExoPlayer,
     activeNavTab: String,
     onSelectNavTab: (String) -> Unit,
+    navColumnFocus: FocusRequester,
+    categoryColumnFocus: FocusRequester,
+    channelColumnFocus: FocusRequester,
+    onColumnFocused: (Int) -> Unit,
     categories: List<CategoryItem>,
     selectedCategoryId: String,
     onSelectCategory: (String) -> Unit,
@@ -503,6 +512,8 @@ private fun PortraitLiveTvBody(
         Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LeftNavigationSidebar(
                 activeTab = activeNavTab,
+                navColumnFocus = navColumnFocus,
+                onFocused = { onColumnFocused(0) },
                 onSelectTab = onSelectNavTab
             )
             if (categories.isNotEmpty()) {
@@ -515,11 +526,14 @@ private fun PortraitLiveTvBody(
                 ) {
                     items(categories) { cat ->
                         val isSelected = selectedCategoryId == cat.id
+                        val catFocusMod = if (isSelected) Modifier.focusRequester(categoryColumnFocus) else Modifier
                         Box(
-                            modifier = Modifier
+                            modifier = catFocusMod
                                 .fillMaxWidth()
                                 .padding(vertical = 2.dp)
                                 .background(if (isSelected) Color(0xFF1E3A8A) else Color.Transparent, RoundedCornerShape(6.dp))
+                                .onFocusChanged { if (it.isFocused) onColumnFocused(1) }
+                                .focusable()
                                 .clickable { onSelectCategory(cat.id) }
                                 .padding(8.dp)
                         ) {
@@ -537,11 +551,14 @@ private fun PortraitLiveTvBody(
             LazyColumn(modifier = Modifier.weight(0.65f).fillMaxHeight()) {
                 items(channels) { channel ->
                     val isSelected = selectedChannel == channel
+                    val chFocusMod = if (isSelected) Modifier.focusRequester(channelColumnFocus) else Modifier
                     Row(
-                        modifier = Modifier
+                        modifier = chFocusMod
                             .fillMaxWidth()
                             .padding(vertical = 3.dp)
                             .background(if (isSelected) Color(0xFF1E3A8A) else CardDarkBlue, RoundedCornerShape(8.dp))
+                            .onFocusChanged { if (it.isFocused) onColumnFocused(2) }
+                            .focusable()
                             .clickable { onSelectChannel(channel) }
                             .padding(horizontal = 8.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -574,6 +591,11 @@ private fun LandscapeLiveTvBody(
     exoPlayer: ExoPlayer,
     activeNavTab: String,
     onSelectNavTab: (String) -> Unit,
+    navColumnFocus: FocusRequester,
+    categoryColumnFocus: FocusRequester,
+    channelColumnFocus: FocusRequester,
+    previewColumnFocus: FocusRequester,
+    onColumnFocused: (Int) -> Unit,
     categories: List<CategoryItem>,
     selectedCategoryId: String,
     onSelectCategory: (String) -> Unit,
@@ -593,6 +615,8 @@ private fun LandscapeLiveTvBody(
     Row(modifier = Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         LeftNavigationSidebar(
             activeTab = activeNavTab,
+            navColumnFocus = navColumnFocus,
+            onFocused = { onColumnFocused(0) },
             onSelectTab = onSelectNavTab
         )
 
@@ -607,8 +631,9 @@ private fun LandscapeLiveTvBody(
                 items(categories) { cat ->
                     var isFocused by remember { mutableStateOf(false) }
                     val isSelected = selectedCategoryId == cat.id
+                    val catFocusMod = if (isSelected) Modifier.focusRequester(categoryColumnFocus) else Modifier
                     Box(
-                        modifier = Modifier
+                        modifier = catFocusMod
                             .fillMaxWidth()
                             .padding(vertical = 3.dp)
                             .background(
@@ -620,7 +645,10 @@ private fun LandscapeLiveTvBody(
                                 RoundedCornerShape(8.dp)
                             )
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
-                            .onFocusChanged { isFocused = it.isFocused }
+                            .onFocusChanged {
+                                isFocused = it.isFocused
+                                if (it.isFocused) onColumnFocused(1)
+                            }
                             .focusable()
                             .clickable { onSelectCategory(cat.id) }
                             .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -636,14 +664,16 @@ private fun LandscapeLiveTvBody(
                 }
             }
         }
-
-                Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
+       Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
                 placeholder = { Text("Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .onFocusChanged { if (it.isFocused) onColumnFocused(2) },
                 shape = RoundedCornerShape(10.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = AquaAccent,
@@ -659,8 +689,9 @@ private fun LandscapeLiveTvBody(
                 items(channels) { channel ->
                     var isFocused by remember { mutableStateOf(false) }
                     val isSelected = selectedChannel == channel
+                    val chFocusMod = if (isSelected) Modifier.focusRequester(channelColumnFocus) else Modifier
                     Row(
-                        modifier = Modifier
+                        modifier = chFocusMod
                             .fillMaxWidth()
                             .padding(vertical = 3.dp)
                             .background(
@@ -672,7 +703,10 @@ private fun LandscapeLiveTvBody(
                                 RoundedCornerShape(8.dp)
                             )
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
-                            .onFocusChanged { isFocused = it.isFocused }
+                            .onFocusChanged {
+                                isFocused = it.isFocused
+                                if (it.isFocused) onColumnFocused(2)
+                            }
                             .focusable()
                             .clickable { onSelectChannel(channel) }
                             .padding(horizontal = 10.dp, vertical = 9.dp),
@@ -703,12 +737,16 @@ private fun LandscapeLiveTvBody(
             var playerFocused by remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
+                    .focusRequester(previewColumnFocus)
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
                     .background(Color.Black, RoundedCornerShape(14.dp))
                     .border(if (playerFocused) 2.5.dp else 1.5.dp, if (playerFocused) Color.White else AquaAccent, RoundedCornerShape(14.dp))
                     .clip(RoundedCornerShape(14.dp))
-                    .onFocusChanged { playerFocused = it.isFocused }
+                    .onFocusChanged {
+                        playerFocused = it.isFocused
+                        if (it.isFocused) onColumnFocused(3)
+                    }
                     .focusable()
                     .clickable { onToggleFullscreen() }
             ) {
@@ -748,7 +786,10 @@ private fun LandscapeLiveTvBody(
                         modifier = Modifier
                             .background(if (fsBtnFocused) AquaAccent else Color(0xFF1E3A8A), RoundedCornerShape(8.dp))
                             .border(1.dp, if (fsBtnFocused) Color.White else AquaAccent, RoundedCornerShape(8.dp))
-                            .onFocusChanged { fsBtnFocused = it.isFocused }
+                            .onFocusChanged {
+                                fsBtnFocused = it.isFocused
+                                if (it.isFocused) onColumnFocused(3)
+                            }
                             .focusable()
                             .clickable { onToggleFullscreen() }
                             .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -761,7 +802,10 @@ private fun LandscapeLiveTvBody(
                         modifier = Modifier
                             .background(if (favBtnFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(8.dp))
                             .border(1.dp, if (favBtnFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
-                            .onFocusChanged { favBtnFocused = it.isFocused }
+                            .onFocusChanged {
+                                favBtnFocused = it.isFocused
+                                if (it.isFocused) onColumnFocused(3)
+                            }
                             .focusable()
                             .clickable { onToggleFavorite() }
                             .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -779,7 +823,10 @@ private fun LandscapeLiveTvBody(
                         modifier = Modifier
                             .background(if (optBtnFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(8.dp))
                             .border(1.dp, if (optBtnFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
-                            .onFocusChanged { optBtnFocused = it.isFocused }
+                            .onFocusChanged {
+                                optBtnFocused = it.isFocused
+                                if (it.isFocused) onColumnFocused(3)
+                            }
                             .focusable()
                             .clickable { onOpenOptions() }
                             .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -793,6 +840,34 @@ private fun LandscapeLiveTvBody(
 }
 
 @Composable
+private fun CatchupOverlayDialog(
+    channelName: String,
+    isPortrait: Boolean,
+    isLoading: Boolean,
+    programs: List<CatchupProgram>,
+    onPlay: (CatchupProgram) -> Unit,
+    onClose: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xD9000000))
+            .clickable { onClose() },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(if (isPortrait) 0.92f else 0.58f)
+                .fillMaxHeight(0.82f)
+                .background(CardDarkBlue, RoundedCornerShape(16.dp))
+                .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
+                .clickable(enabled = false) {}
+                .padding(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "⏪ $channelName - Geçmiş Yayınlar", 
+                    @Composable
 private fun CatchupOverlayDialog(
     channelName: String,
     isPortrait: Boolean,
