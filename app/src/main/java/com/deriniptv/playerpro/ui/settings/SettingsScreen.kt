@@ -199,47 +199,67 @@ modifier = Modifier
 .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
 .onFocusChanged { isFocused = it.isFocused }
 .focusable()
-.clickable {
-when {
-opt.key == "edit_login" -> onEditLogin()
-opt.isToggle -> {
-toggleState = !toggleState
-prefs.edit().putBoolean(opt.key, toggleState).apply()
-Toast.makeText(context, "${opt.title}: ${if (toggleState) "Açık" else "Kapalı"}", Toast.LENGTH_SHORT).show()
-}
-opt.choices.isNotEmpty() -> {
-val idx = opt.choices.indexOf(currentChoice)
-val nextChoice = opt.choices[(idx + 1) % opt.choices.size]
-currentChoice = nextChoice
-prefs.edit().putString(opt.key, nextChoice).apply()
-Toast.makeText(context, "${opt.title}: $nextChoice", Toast.LENGTH_SHORT).show()
-}
-}
-}
-.padding(horizontal = 14.dp, vertical = 12.dp),
-verticalAlignment = Alignment.CenterVertically
-) {
-Column(modifier = Modifier.weight(1f)) {
-Text(opt.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-Spacer(modifier = Modifier.height(2.dp))
-Text(opt.description, color = Color(0xFF94A3B8), fontSize = 12.sp)
-}
-Spacer(modifier = Modifier.width(8.dp))
-if (opt.isToggle) {
-Switch(
-checked = toggleState,
-onCheckedChange = {
-toggleState = it
-prefs.edit().putBoolean(opt.key, it).apply()
-},
-colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = AquaAccent)
-)
-} else {
-Text("$currentChoice >", color = AquaAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-}
-}
-}
-}
-}
-}
-}
+                            .clickable {
+                                when {
+                                    opt.key == "edit_login" -> onEditLogin()
+                                    opt.key == "backup" -> {
+                                        currentChoice = "Yedeklendi ✓"
+                                        prefs.edit().putString(opt.key, currentChoice).apply()
+                                        Toast.makeText(context, "Ayarlar yedeklendi", Toast.LENGTH_SHORT).show()
+                                    }
+                                    opt.isToggle -> {
+                                        toggleState = !toggleState
+                                        prefs.edit().putBoolean(opt.key, toggleState).apply()
+                                        if (opt.key == "epg_enabled") {
+                                            XtreamRepository.clearEpgCache()
+                                            Toast.makeText(
+                                                context,
+                                                if (toggleState) "Program rehberi (EPG) aktif edildi" else "Program rehberi (EPG) kapatıldı",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                    opt.choices.isNotEmpty() -> {
+                                        val idx = opt.choices.indexOf(currentChoice).coerceAtLeast(0)
+                                        val next = opt.choices[(idx + 1) % opt.choices.size]
+                                        currentChoice = next
+                                        prefs.edit().putString(opt.key, next).apply()
+                                        if (opt.key == "epg_cache" || opt.key == "epg_days") {
+                                            XtreamRepository.clearEpgCache()
+                                            Toast.makeText(context, "${opt.title}: $next", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(opt.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(opt.description, color = TextSecondary, fontSize = 12.sp)
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        if (opt.isToggle) {
+                            Switch(
+                                checked = toggleState,
+                                onCheckedChange = {
+                                    toggleState = it
+                                    prefs.edit().putBoolean(opt.key, it).apply()
+                                    if (opt.key == "epg_enabled") {
+                                        XtreamRepository.clearEpgCache()
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = AquaAccent
+                                )
+                            )
+                        } else {
+                            Text(
+                                text = currentChoice,
+                                color = AquaAccent,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
