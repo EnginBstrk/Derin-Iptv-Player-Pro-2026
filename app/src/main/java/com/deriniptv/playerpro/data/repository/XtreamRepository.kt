@@ -38,7 +38,16 @@ data class EpisodeItem(
     val extension: String
 )
 
-class XtreamRepository(baseUrl: String) {
+class XtreamRepository(baseUrl: String) { 
+    companion object {
+        private val shortEpgCache = LinkedHashMap<Int, Pair<Long, Pair<String, String>>>(128, 0.75f, true)
+
+        fun clearEpgCache() {
+            synchronized(shortEpgCache) {
+                shortEpgCache.clear()
+            }
+        }
+    }
 
        private val client = OkHttpClient.Builder()
         .connectTimeout(25, TimeUnit.SECONDS)
