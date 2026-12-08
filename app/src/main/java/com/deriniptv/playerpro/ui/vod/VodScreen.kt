@@ -235,3 +235,17 @@ fun VodScreen(
                                 val isSelected = selectedCategoryId == cat.id
                                 Box(
                                     modifier = Modifier
+                    val gridWeight = if (categories.isNotEmpty()) {
+                        if (isPortrait) 0.66f else 0.76f
+                    } else {
+                        1f
+                    }
+
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(if (isPortrait) 2 else 4),
+                        modifier = Modifier
+                            .weight(gridWeight)
+                            .fillMaxHeight(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
