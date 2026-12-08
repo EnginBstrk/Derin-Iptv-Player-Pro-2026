@@ -154,6 +154,8 @@ fun LiveTvScreen(
     var catchupPrograms by remember { mutableStateOf<List<CatchupProgram>>(emptyList()) }
     var isLoadingCatchup by remember { mutableStateOf(false) }
     var activeCatchupTitle by remember { mutableStateOf<String?>(null) }
+        var liveNowProgram by remember { mutableStateOf("Canlı Yayın") }
+    var liveNextProgram by remember { mutableStateOf("Sonraki Program") }
 
     LaunchedEffect(baseChannels) {
         if (baseChannels.isNotEmpty() && (selectedChannel == null || !baseChannels.contains(selectedChannel))) {
@@ -861,7 +863,7 @@ private fun LandscapeLiveTvBody(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                               Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     var fsBtnFocused by remember { mutableStateOf(false) }
                     Box(
                         modifier = Modifier
@@ -872,91 +874,31 @@ private fun LandscapeLiveTvBody(
                                 if (it.isFocused) onColumnFocused(3)
                             }
                             .focusable()
-                            .clickable { onOpenOptions() }
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .clickable { onToggleFullscreen() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Text("☰ Menü", color = if (optBtnFocused) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("⛶ Tam Ekran", color = if (fsBtnFocused) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                }
-            }
-        }
-    }
-}
 
-@Composable
-private fun CatchupOverlayDialog(
-    channelName: String,
-    isPortrait: Boolean,
-    isLoading: Boolean,
-    programs: List<CatchupProgram>,
-    onPlay: (CatchupProgram) -> Unit,
-    onClose: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xD9000000))
-            .clickable { onClose() },
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(if (isPortrait) 0.92f else 0.58f)
-                .fillMaxHeight(0.82f)
-                .background(CardDarkBlue, RoundedCornerShape(16.dp))
-                .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
-                .clickable(enabled = false) {}
-                .padding(16.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "⏪ $channelName - Geçmiş Yayınlar",
-                    color = AquaAccent,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    modifier = Modifier
-                        .background(SidebarDarkBlue, RoundedCornerShape(6.dp))
-                        .clickable { onClose() }
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text("✕ Kapat", color = Color.White, fontSize = 13.sp)
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            when {
-                isLoading -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = AquaAccent)
-                    }
-                }
-                programs.isEmpty() -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Bu kanal için geçmiş yayın bulunamadı.", color = TextSecondary, fontSize = 14.sp)
-                    }
-                }
-                else -> {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(programs) { prog ->
-                            var isFocused by remember { mutableStateOf(false) }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(if (isFocused) Color(0xFF1E3A8A) else SidebarDarkBlue, RoundedCornerShape(8.dp))
-                                    .border(1.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
-                                    .onFocusChanged { isFocused = it.isFocused }
-                                    .focusable()
-                                    .clickable { onPlay(prog) }
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(prog.startFormatted, color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(95.dp))
-                                Text(prog.title, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("▶ İzle", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    var favBtnFocused by remember { mutableStateOf(false) }
+                    Box(
+                        modifier = Modifier
+                            .background(if (favBtnFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(8.dp))
+                            .border(1.dp, if (favBtnFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
+                            .onFocusChanged {
+                                favBtnFocused = it.isFocused
+                                if (it.isFocused) onColumnFocused(3)
                             }
-                        }
+                            .focusable()
+                            .clickable { onToggleFavorite() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = if (isFavorite) "★ Favori" else "☆ Favori",
+                            color = if (favBtnFocused) Color.Black else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
