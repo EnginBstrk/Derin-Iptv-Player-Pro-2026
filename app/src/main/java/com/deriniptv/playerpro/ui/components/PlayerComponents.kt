@@ -239,10 +239,16 @@ fun FullScreenMediaPlayer(
                                 else -> { onExitFullscreen(); true }
                             }
                         }
-                        else -> false
+                                              else -> false
                     }
                 } else {
                     false
                 }
             }
             .clickable { showControls = !showControls }
+    ) {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    player = exoPlayer
+                    useController = false
