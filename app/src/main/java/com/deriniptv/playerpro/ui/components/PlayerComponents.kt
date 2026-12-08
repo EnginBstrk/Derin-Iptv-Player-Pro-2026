@@ -232,7 +232,7 @@ fun FullScreenMediaPlayer(
                         Key.Menu -> {
                             onOpenMenu(); true
                         }
-                        Key.Back -> {
+                                                Key.Back -> {
                             when {
                                 activeDialog != null -> { activeDialog = null; true }
                                 showControls -> { showControls = false; true }
@@ -240,3 +240,9 @@ fun FullScreenMediaPlayer(
                             }
                         }
                         else -> false
+                    }
+                } else {
+                    false
+                }
+            }
+            .clickable { showControls = !showControls }
