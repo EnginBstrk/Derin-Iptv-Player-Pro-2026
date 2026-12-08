@@ -922,43 +922,32 @@ private fun CatchupOverlayDialog(
             .clickable { onClose() },
         contentAlignment = Alignment.Center
     ) {
-                    Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(CardDarkBlue, RoundedCornerShape(12.dp))
-                    .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
-                    .padding(14.dp)
-            ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(if (isPortrait) 0.92f else 0.58f)
+                .fillMaxHeight(0.82f)
+                .background(CardDarkBlue, RoundedCornerShape(16.dp))
+                .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
+                .clickable(enabled = false) {}
+                .padding(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = selectedChannel?.name ?: "Kanal Seçilmedi",
+                    text = "⏪ $channelName - Geçmiş Yayınlar",
                     color = AquaAccent,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = nowProgramText,
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = nextProgramText,
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Box(
+                    modifier = Modifier
+                        .background(SidebarDarkBlue, RoundedCornerShape(6.dp))
+                        .clickable { onClose() }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text("✕ Kapat", color = Color.White, fontSize = 13.sp)
+                }
             }
-        }
-    }
-}
-
             Spacer(modifier = Modifier.height(12.dp))
             when {
                 isLoading -> {
@@ -997,4 +986,3 @@ private fun CatchupOverlayDialog(
         }
     }
 }
-
