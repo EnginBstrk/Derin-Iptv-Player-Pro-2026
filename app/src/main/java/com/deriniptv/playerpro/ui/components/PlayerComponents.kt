@@ -420,7 +420,7 @@ private fun TrackSelectionDialog(exoPlayer: ExoPlayer, mode: String, onDismiss: 
         }
     }
 
-        Box(
+           Box(
         modifier = Modifier.fillMaxSize().background(Color(0xAA000000)).clickable { onDismiss() },
         contentAlignment = Alignment.Center
     ) {
