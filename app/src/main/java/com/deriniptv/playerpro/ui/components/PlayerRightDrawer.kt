@@ -201,8 +201,14 @@ fun FullScreenMediaPlayer(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown) {
+           .onPreviewKeyEvent { event ->
+    if (event.key == Key.Back && event.type == KeyEventType.KeyUp) {
+        onDismiss()
+        true
+    } else {
+        false
+    }
+}
                     when (event.key) {
                         Key.DirectionUp, Key.ChannelUp -> {
                             if (!showControls && isLiveTv) { onChannelUp(); true } else false
