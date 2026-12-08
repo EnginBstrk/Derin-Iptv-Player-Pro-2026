@@ -25,12 +25,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deriniptv.playerpro.ui.theme.*
 data class SettingOption(
-val key: String = "",
-val title: String,
-val description: String,
-val isToggle: Boolean = false,
-val choices: List = emptyList(),
-val defaultValue: String = ""
+    val key: String = "",
+    val title: String,
+    val description: String,
+    val isToggle: Boolean = false,
+    val choices: List<String> = emptyList(),
+    val defaultValue: String = ""
 )
 @Composable
 fun SettingsScreen(onEditLogin: () -> Unit, onBack: () -> Unit) {
