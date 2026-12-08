@@ -290,11 +290,11 @@ fun LiveTvScreen(
             }
     ) {
         when {
-            isFullscreen -> {
+                       isFullscreen -> {
                 FullScreenMediaPlayer(
                     exoPlayer = exoPlayer,
                     title = selectedChannel?.name ?: "Canlı Yayın",
-                    subtitle = activeCatchupTitle ?: (selectedChannel?.currentProgram ?: ""),
+                    subtitle = activeCatchupTitle ?: liveNowProgram,
                     isLiveTv = true,
                     aspectRatioMode = aspectRatioMode,
                     onChannelUp = { switchChannel(-1) },
@@ -387,15 +387,14 @@ fun LiveTvScreen(
                     },
                     searchQuery = searchQuery,
                     onSearchChange = { searchQuery = it },
-                    activeCatchupTitle = activeCatchupTitle,
+                    nowProgramText = activeCatchupTitle ?: liveNowProgram,
+                    nextProgramText = liveNextProgram,
                     showBadge = catchupEnabled && showCatchupBadge,
                     showChannelNumbers = showChannelNumbers,
-                    onToggleFullscreen = { isFullscreen = true },
-                    onOpenOptions = { showRightDrawer = true }
+                    onToggleFullscreen = { isFullscreen = true }
                 )
             }
         }
-
         if (showCatchupPanel) {
             CatchupOverlayDialog(
                 channelName = selectedChannel?.name ?: "",
@@ -678,11 +677,11 @@ private fun LandscapeLiveTvBody(
     onSelectChannel: (ChannelItem) -> Unit,
     searchQuery: String,
     onSearchChange: (String) -> Unit,
-    activeCatchupTitle: String?,
+    nowProgramText: String,
+    nextProgramText: String,
     showBadge: Boolean,
     showChannelNumbers: Boolean,
-    onToggleFullscreen: () -> Unit,
-    onOpenOptions: () -> Unit
+    onToggleFullscreen: () -> Unit
 ) {
     Row(modifier = Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         LeftNavigationSidebar(
@@ -736,7 +735,8 @@ private fun LandscapeLiveTvBody(
                 }
             }
         }
-       Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
+
+        Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
@@ -843,11 +843,20 @@ private fun LandscapeLiveTvBody(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = activeCatchupTitle ?: (selectedChannel?.currentProgram ?: "Canlı Yayın"),
+                    text = nowProgramText,
                     color = Color.White,
                     fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = nextProgramText,
+                    color = TextSecondary,
+                    fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -860,43 +869,6 @@ private fun LandscapeLiveTvBody(
                             .border(1.dp, if (fsBtnFocused) Color.White else AquaAccent, RoundedCornerShape(8.dp))
                             .onFocusChanged {
                                 fsBtnFocused = it.isFocused
-                                if (it.isFocused) onColumnFocused(3)
-                            }
-                            .focusable()
-                            .clickable { onToggleFullscreen() }
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                    ) {
-                        Text("⛶ Tam Ekran", color = if (fsBtnFocused) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    var favBtnFocused by remember { mutableStateOf(false) }
-                    Box(
-                        modifier = Modifier
-                            .background(if (favBtnFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(8.dp))
-                            .border(1.dp, if (favBtnFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
-                            .onFocusChanged {
-                                favBtnFocused = it.isFocused
-                                if (it.isFocused) onColumnFocused(3)
-                            }
-                            .focusable()
-                            .clickable { onToggleFavorite() }
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = if (isFavorite) "★ Favori" else "☆ Favori",
-                            color = if (favBtnFocused) Color.Black else Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    var optBtnFocused by remember { mutableStateOf(false) }
-                    Box(
-                        modifier = Modifier
-                            .background(if (optBtnFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(8.dp))
-                            .border(1.dp, if (optBtnFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
-                            .onFocusChanged {
-                                optBtnFocused = it.isFocused
                                 if (it.isFocused) onColumnFocused(3)
                             }
                             .focusable()
