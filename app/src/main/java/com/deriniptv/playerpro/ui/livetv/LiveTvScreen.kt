@@ -216,10 +216,19 @@ fun LiveTvScreen(
                 onExitFullscreen = { isFullscreen = false }
             )
             isPortrait -> PortraitLiveTvBody(
-                exoPlayer = exoPlayer,
-                categories = categories,
-                selectedCategoryId = selectedCategoryId,
-                onSelectCategory = { selectedCategoryId = it },
-                channels = filteredChannels,
-                selectedChannel = selectedChannel,
-                onSelectChannel = { ch ->
+    exoPlayer = exoPlayer,
+    categories = categories,
+    selectedCategoryId = selectedCategoryId,
+    onSelectCategory = { selectedCategoryId = it },
+    channels = filteredChannels,
+    selectedChannel = selectedChannel,
+    onSelectChannel = { ch ->
+        if (selectedChannel == ch) isFullscreen = true else selectedChannel = ch
+    },
+    searchQuery = searchQuery,
+    onSearchChange = { searchQuery = it },
+    onlyCatchup = onlyCatchupChannels,
+    showBadge = catchupEnabled && showCatchupBadge,
+    showChannelNumbers = showChannelNumbers,
+    onToggleFullscreen = { isFullscreen = true }
+)
