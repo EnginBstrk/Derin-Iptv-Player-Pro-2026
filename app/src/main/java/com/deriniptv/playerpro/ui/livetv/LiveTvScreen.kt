@@ -650,7 +650,6 @@ private fun CatchupOverlayDialog(
         contentAlignment = Alignment.Center
     ) {
         Column(
-        Column(
             modifier = Modifier
                 .fillMaxWidth(if (isPortrait) 0.92f else 0.58f)
                 .fillMaxHeight(0.82f)
