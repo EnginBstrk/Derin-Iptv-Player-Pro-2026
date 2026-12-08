@@ -222,7 +222,7 @@ fun VodScreen(
                 }
 
                 Row(modifier = Modifier.fillMaxSize()) {
-                    if (categories.isNotEmpty()) {
+                                       if (categories.isNotEmpty()) {
                         LazyColumn(
                             modifier = Modifier
                                 .weight(if (isPortrait) 0.34f else 0.24f)
@@ -235,3 +235,35 @@ fun VodScreen(
                                 val isSelected = selectedCategoryId == cat.id
                                 Box(
                                     modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 3.dp)
+                                        .background(
+                                            when {
+                                                isFocused -> AquaAccent.copy(alpha = 0.25f)
+                                                isSelected -> Color(0xFF1E3A8A)
+                                                else -> Color.Transparent
+                                            },
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .border(
+                                            if (isFocused) 1.5.dp else 0.dp,
+                                            if (isFocused) AquaAccent else Color.Transparent,
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .onFocusChanged { isFocused = it.isFocused }
+                                        .focusable()
+                                        .clickable { selectedCategoryId = cat.id }
+                                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = cat.name,
+                                        color = if (isSelected || isFocused) Color.White else TextSecondary,
+                                        fontSize = 13.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                    }
