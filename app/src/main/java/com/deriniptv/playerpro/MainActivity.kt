@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-                        Box(modifier = Modifier.fillMaxSize()) {
+                                  Box(modifier = Modifier.fillMaxSize()) {
                 when (currentScreen) {
                     "LOGIN" -> LoginScreen(
                         onLoginSuccess = { url, user, pass ->
@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
                         onNavigateSearch = { currentScreen = "SEARCH" },
                         onNavigateSettings = { currentScreen = "SETTINGS" }
                     )
-                                                           "LIVE_TV" -> LiveTvScreen(
+                    "LIVE_TV" -> LiveTvScreen(
                         serverUrl = serverUrl,
                         username = username,
                         password = password,
@@ -139,7 +139,6 @@ class MainActivity : ComponentActivity() {
                         onNavigateMovies = { currentScreen = "MOVIES" },
                         onNavigateSeries = { currentScreen = "SERIES" },
                         onNavigateSettings = { currentScreen = "SETTINGS" }
-                    )
                     )
                     "MOVIES" -> VodScreen(
                         title = "Filmler",
