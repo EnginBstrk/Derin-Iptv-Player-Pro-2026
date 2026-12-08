@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-                                  Box(modifier = Modifier.fillMaxSize()) {
+                                              Box(modifier = Modifier.fillMaxSize()) {
                 when (currentScreen) {
                     "LOGIN" -> LoginScreen(
                         onLoginSuccess = { url, user, pass ->
@@ -140,42 +140,52 @@ class MainActivity : ComponentActivity() {
                         onNavigateSeries = { currentScreen = "SERIES" },
                         onNavigateSettings = { currentScreen = "SETTINGS" }
                     )
-                    "MOVIES" -> VodScreen(
-                        title = "Filmler",
-                        serverUrl = serverUrl,
-                        username = username,
-                        password = password,
-                        items = movies,
-                        categories = vodCategories,
-                        onBack = { currentScreen = "HOME" }
-                    )
-                    "SERIES" -> VodScreen(
-                        title = "Diziler",
-                        serverUrl = serverUrl,
-                        username = username,
-                        password = password,
-                        items = series,
-                        categories = seriesCategories,
-                        onBack = { currentScreen = "HOME" }
-                    )
-                    "SEARCH" -> VodScreen(
-                        title = "Genel Arama",
-                        serverUrl = serverUrl,
-                        username = username,
-                        password = password,
-                        items = movies + series,
-                        categories = emptyList(),
-                        onBack = { currentScreen = "HOME" }
-                    )
-                    "SETTINGS" -> {
+                    "MOVIES" -> {
+                        BackHandler { currentScreen = "LIVE_TV" }
+                        VodScreen(
+                            title = "Filmler",
+                            serverUrl = serverUrl,
+                            username = username,
+                            password = password,
+                            items = movies,
+                            categories = vodCategories,
+                            onBack = { currentScreen = "LIVE_TV" }
+                        )
+                    }
+                    "SERIES" -> {
+                        BackHandler { currentScreen = "LIVE_TV" }
+                        VodScreen(
+                            title = "Diziler",
+                            serverUrl = serverUrl,
+                            username = username,
+                            password = password,
+                            items = series,
+                            categories = seriesCategories,
+                            onBack = { currentScreen = "LIVE_TV" }
+                        )
+                    }
+                    "SEARCH" -> {
                         BackHandler { currentScreen = "HOME" }
+                        VodScreen(
+                            title = "Genel Arama",
+                            serverUrl = serverUrl,
+                            username = username,
+                            password = password,
+                            items = movies + series,
+                            categories = emptyList(),
+                            onBack = { currentScreen = "HOME" }
+                        )
+                    }
+                    "SETTINGS" -> {
+                        BackHandler { currentScreen = "LIVE_TV" }
                         SettingsScreen(
                             onEditLogin = { currentScreen = "LOGIN" },
-                            onBack = { currentScreen = "HOME" }
+                            onBack = { currentScreen = "LIVE_TV" }
                         )
                     }
                 }
             }
+          }
         }
     }
 }
