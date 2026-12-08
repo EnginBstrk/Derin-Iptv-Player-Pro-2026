@@ -637,7 +637,7 @@ private fun LandscapeLiveTvBody(
             }
         }
 
-        Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
+                Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
@@ -672,7 +672,34 @@ private fun LandscapeLiveTvBody(
                                 RoundedCornerShape(8.dp)
                             )
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
-Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
+                            .onFocusChanged { isFocused = it.isFocused }
+                            .focusable()
+                            .clickable { onSelectChannel(channel) }
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (showChannelNumbers) {
+                            Text(channel.number.toString(), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(32.dp))
+                        }
+                        AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(28.dp).padding(end = 8.dp))
+                        Text(
+                            text = channel.name,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (showBadge && channel.hasCatchup) {
+                            Text("⏪", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
             var playerFocused by remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
