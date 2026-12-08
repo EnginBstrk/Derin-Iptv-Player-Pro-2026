@@ -88,6 +88,8 @@ fun LiveTvScreen(
     val prefs = remember { context.getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE) }
     val catchupEnabled = remember { prefs.getBoolean("catchup_enabled", true) }
     val showCatchupBadge = remember { prefs.getBoolean("catchup_badge", true) }
+    val epgEnabled = remember { prefs.getBoolean("epg_enabled", true) }
+    val epgCacheMode = remember { prefs.getString("epg_cache", "Normal") ?: "Normal" }
     val autoReconnect = remember { prefs.getBoolean("auto_reconnect", true) }
     val showChannelNumbers = remember { prefs.getBoolean("channel_numbers", true) }
     val aspectRatioMode = remember { prefs.getString("aspect_ratio", "Doldur (kırp)") ?: "Doldur (kırp)" }
