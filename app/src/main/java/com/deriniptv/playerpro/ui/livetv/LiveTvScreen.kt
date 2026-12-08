@@ -238,3 +238,9 @@ fun LiveTvScreen(
                     },
                     searchQuery = searchQuery,
                     onSearchChange = { searchQuery = it },
+                    onlyCatchup = onlyCatchupChannels,
+                    showBadge = catchupEnabled && showCatchupBadge,
+                    showChannelNumbers = showChannelNumbers,
+                    onToggleFullscreen = { isFullscreen = true }
+                )
+            }
