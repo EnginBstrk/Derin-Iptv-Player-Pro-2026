@@ -417,8 +417,7 @@ class XtreamRepository(baseUrl: String) {
                                     posterUrl = cover,
                                     categoryId = catId,
                                     isSeries = true
-                                )
-                            )
+                                             )
                             index++
                         }
                         reader.endArray()
@@ -486,61 +485,4 @@ class XtreamRepository(baseUrl: String) {
                 Result.failure(e)
             }
         }
-
-    private fun parseCategories(body: okhttp3.ResponseBody): List<CategoryItem> {
-        val list = mutableListOf(CategoryItem("ALL", "Tümü"))
-        body.byteStream().use { stream ->
-            val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
-            reader.isLenient = true
-            if (reader.peek() == JsonToken.BEGIN_ARRAY) {
-                reader.beginArray()
-                while (reader.hasNext()) {
-                    var id = ""
-                    var name = ""
-                    reader.beginObject()
-                    while (reader.hasNext()) {
-                        when (reader.nextName()) {
-                            "category_id" -> id = reader.nextStringSafe()
-                            "category_name" -> name = reader.nextStringSafe()
-                            else -> reader.skipValue()
-                        }
-                    }
-                    reader.endObject()
-                    if (id.isNotBlank() && name.isNotBlank()) {
-                        list.add(CategoryItem(id, name))
-                    }
-                }
-                reader.endArray()
-            }
-        }
-        return list
-    }
-
-    private fun JsonReader.nextStringSafe(): String {
-        return when (peek()) {
-            JsonToken.NULL -> { nextNull(); "" }
-            JsonToken.NUMBER, JsonToken.STRING -> nextString()
-            JsonToken.BOOLEAN -> nextBoolean().toString()
-            else -> { skipValue(); "" }
-        }
-    }
-
-    private fun JsonReader.nextIntSafe(default: Int): Int {
-        return when (peek()) {
-            JsonToken.NULL -> { nextNull(); default }
-            JsonToken.NUMBER -> try { nextInt() } catch (_: Exception) { default }
-            JsonToken.STRING -> nextString().toIntOrNull() ?: default
-            else -> { skipValue(); default }
-        }
-    }
-
-    private fun decodeBase64Safe(raw: String): String {
-        if (raw.isBlank()) return ""
-        return try {
-            val decoded = android.util.Base64.decode(raw, android.util.Base64.DEFAULT)
-            String(decoded, Charsets.UTF_8).trim()
-        } catch (_: Exception) {
-            raw.trim()
-        }
-    }
 }
