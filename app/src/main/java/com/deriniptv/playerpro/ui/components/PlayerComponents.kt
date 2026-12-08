@@ -285,59 +285,53 @@ fun FullScreenMediaPlayer(
                 }
             }
 
-            Column(
+                        Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(Color(0xDD0A1120))
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                    .background(Color(0xB80A1120))
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                if (duration > 0L) {
+                if (!isLiveTv && duration > 0L) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(formatMillis(currentPos), color = Color.White, fontSize = 12.sp)
+                        Text(formatMillis(currentPos), color = Color.White, fontSize = 11.sp)
                         Slider(
                             value = (currentPos.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
                             onValueChange = { frac -> exoPlayer.seekTo((frac * duration).toLong()) },
-                            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
                             colors = SliderDefaults.colors(
                                 thumbColor = Color(0xFF00D2FF),
                                 activeTrackColor = Color(0xFF00D2FF)
                             )
                         )
-                        Text(formatMillis(duration), color = Color.White, fontSize = 12.sp)
+                        Text(formatMillis(duration), color = Color.White, fontSize = 11.sp)
                     }
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (isLiveTv) {
                         OsdButton("▲ Kanal+", onClick = onChannelUp)
                         OsdButton("▼ Kanal-", onClick = onChannelDown)
+                    } else {
+                        OsdButton("⏪ -10sn", onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000).coerceAtLeast(0L)) })
                     }
-                    OsdButton("⏪ -10sn", onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000).coerceAtLeast(0L)) })
                     OsdButton(
                         text = if (isPlaying) "⏸ Duraklat" else "▶ Oynat",
                         modifier = Modifier.focusRequester(playPauseFocus),
                         onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
                     )
-                    OsdButton("⏩ +10sn", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
-                    OsdButton(
-                        text = "📐 ${currentAspectMode.substringBefore(" ")}",
-                        onClick = {
-                            val nextIdx = (aspectModes.indexOf(currentAspectMode) + 1) % aspectModes.size
-                            currentAspectMode = aspectModes[nextIdx]
-                            prefs.edit().putString("aspect_ratio", currentAspectMode).apply()
-                        }
-                    )
+                    if (!isLiveTv) {
+                        OsdButton("⏩ +10sn", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
+                    }
                     OsdButton("⚙ Kalite", onClick = { activeDialog = "QUALITY" })
                     OsdButton("🔊 Ses", onClick = { activeDialog = "AUDIO" })
                     OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
                 }
             }
-        }
 
         if (activeDialog != null) {
             TrackSelectionDialog(
@@ -347,7 +341,6 @@ fun FullScreenMediaPlayer(
             )
         }
     }
-}
 
 @Composable
 private fun OsdButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
