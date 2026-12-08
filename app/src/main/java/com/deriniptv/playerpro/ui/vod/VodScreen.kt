@@ -267,3 +267,159 @@ fun VodScreen(
                         }
                         Spacer(modifier = Modifier.width(10.dp))
                     }
+                    val gridWeight = if (categories.isNotEmpty()) {
+                        if (isPortrait) 0.66f else 0.76f
+                    } else {
+                        1f
+                    }
+
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(if (isPortrait) 2 else 4),
+                        modifier = Modifier
+                            .weight(gridWeight)
+                            .fillMaxHeight(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(filteredItems.take(500)) { item ->
+                            var isFocused by remember { mutableStateOf(false) }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(CardDarkBlue, RoundedCornerShape(10.dp))
+                                    .border(
+                                        if (isFocused) 2.dp else 1.dp,
+                                        if (isFocused) AquaAccent else Color(0xFF1E293B),
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .onFocusChanged { isFocused = it.isFocused }
+                                    .focusable()
+                                    .clickable { openVodOrSeries(item) }
+                                    .padding(6.dp)
+                            ) {
+                                AsyncImage(
+                                    model = item.posterUrl,
+                                    contentDescription = item.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(145.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFF090D16))
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = item.title,
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (selectedSeriesForEpisodes != null && playingUrl == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xD9000000))
+                    .clickable { selectedSeriesForEpisodes = null },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth(if (isPortrait) 0.92f else 0.6f)
+                        .fillMaxHeight(0.84f)
+                        .background(CardDarkBlue, RoundedCornerShape(16.dp))
+                        .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
+                        .clickable(enabled = false) {}
+                        .padding(16.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = selectedSeriesForEpisodes?.title ?: "Bölümler",
+                            color = AquaAccent,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Box(
+                            modifier = Modifier
+                                .background(SidebarDarkBlue, RoundedCornerShape(6.dp))
+                                .clickable { selectedSeriesForEpisodes = null }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text("✕ Kapat", color = Color.White, fontSize = 13.sp)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    when {
+                        isLoadingEpisodes -> {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = AquaAccent)
+                            }
+                        }
+                        episodes.isEmpty() -> {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("Bu dizi için bölüm bulunamadı.", color = TextSecondary, fontSize = 14.sp)
+                            }
+                        }
+                        else -> {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(episodes) { ep ->
+                                    var isFocused by remember { mutableStateOf(false) }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(
+                                                if (isFocused) Color(0xFF1E3A8A) else SidebarDarkBlue,
+                                                RoundedCornerShape(8.dp)
+                                            )
+                                            .border(
+                                                1.dp,
+                                                if (isFocused) AquaAccent else Color.Transparent,
+                                                RoundedCornerShape(8.dp)
+                                            )
+                                            .onFocusChanged { isFocused = it.isFocused }
+                                            .focusable()
+                                            .clickable {
+                                                var cleanUrl = serverUrl.trim()
+                                                if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+                                                    cleanUrl = "http://$cleanUrl"
+                                                }
+                                                val baseUrl = cleanUrl.trimEnd('/')
+                                                playingTitle = "${selectedSeriesForEpisodes?.title} - ${ep.title}"
+                                                playingUrl = "$baseUrl/series/$username/$password/${ep.id}.${ep.extension}"
+                                            }
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = ep.title,
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = "▶ İzle",
+                                            color = AquaAccent,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
