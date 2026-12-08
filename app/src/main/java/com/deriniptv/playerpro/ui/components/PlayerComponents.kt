@@ -318,7 +318,7 @@ fun FullScreenMediaPlayer(
                     } else {
                         OsdButton("⏪ -10sn", onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000).coerceAtLeast(0L)) })
                     }
-                    OsdButton(
+                                       OsdButton(
                         text = if (isPlaying) "⏸ Duraklat" else "▶ Oynat",
                         modifier = Modifier.focusRequester(playPauseFocus),
                         onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
@@ -331,6 +331,7 @@ fun FullScreenMediaPlayer(
                     OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
                 }
             }
+        }
 
         if (activeDialog != null) {
             TrackSelectionDialog(
@@ -341,7 +342,7 @@ fun FullScreenMediaPlayer(
         }
     }
 }
-    
+
 @Composable
 private fun OsdButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var isFocused by remember { mutableStateOf(false) }
