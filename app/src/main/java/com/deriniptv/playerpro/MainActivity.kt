@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
                         onNavigateSearch = { currentScreen = "SEARCH" },
                         onNavigateSettings = { currentScreen = "SETTINGS" }
                     )
-                                        "LIVE_TV" -> LiveTvScreen(
+                                                           "LIVE_TV" -> LiveTvScreen(
                         serverUrl = serverUrl,
                         username = username,
                         password = password,
