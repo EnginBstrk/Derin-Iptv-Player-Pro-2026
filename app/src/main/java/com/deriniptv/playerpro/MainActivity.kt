@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { currentScreen = "HOME" }
                         )
                     }
-                    "SETTINGS" -> {
+                                        "SETTINGS" -> {
                         BackHandler { currentScreen = "LIVE_TV" }
                         SettingsScreen(
                             onEditLogin = { currentScreen = "LOGIN" },
@@ -185,7 +185,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-          }
         }
     }
 }
