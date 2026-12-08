@@ -148,7 +148,7 @@ fun SettingsScreen(onEditLogin: () -> Unit, onBack: () -> Unit) {
             Text("DERİN IPTV PRO 2026", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text("Ayarlar", color = Color.White, fontSize = if (isPortrait) 24.sp else 32.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(14.dp))
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                   LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(currentOptions, key = { it.key }) { opt ->
                     var isFocused by remember { mutableStateOf(false) }
                     var toggleState by remember(opt.key) {
