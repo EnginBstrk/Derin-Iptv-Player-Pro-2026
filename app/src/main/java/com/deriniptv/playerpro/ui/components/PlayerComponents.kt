@@ -52,18 +52,23 @@ enum class DrawerMenuItem(val title: String, val icon: ImageVector) {
 fun buildConfiguredExoPlayer(context: Context, prefs: SharedPreferences): ExoPlayer {
     val bufferSetting = prefs.getString("buffer", "Otomatik") ?: "Otomatik"
     val (minBuf, maxBuf, playBuf, rebuf) = when (bufferSetting) {
-        "Düşük (5 sn)" -> listOf(5_000, 10_000, 1_500, 3_000)
-        "Normal (15 sn)" -> listOf(15_000, 30_000, 2_500, 5_000)
+        "Düşük (5 sn)" -> listOf(5_000, 15_000, 1_500, 3_000)
+        "Normal (15 sn)" -> listOf(15_000, 35_000, 2_500, 5_000)
         "Yüksek (30 sn)" -> listOf(30_000, 60_000, 4_000, 8_000)
         "Maksimum (50 sn)" -> listOf(50_000, 90_000, 5_000, 10_000)
-        else -> listOf(15_000, 35_000, 2_500, 5_000)
+        else -> listOf(12_000, 30_000, 2_000, 4_000)
     }
 
     val loadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(minBuf, maxBuf, playBuf, rebuf)
+        .setPrioritizeTimeOverSizeThresholds(true)
         .build()
 
-    val player = ExoPlayer.Builder(context)
+    val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(context)
+        .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        .setEnableDecoderFallback(true)
+
+    val player = ExoPlayer.Builder(context, renderersFactory)
         .setLoadControl(loadControl)
         .build()
 
@@ -170,6 +175,7 @@ fun FullScreenMediaPlayer(
     subtitle: String = "",
     isLiveTv: Boolean = false,
     isCatchup: Boolean = false,
+    catchupDurationMs: Long = 0L,
     aspectRatioMode: String = "Doldur (kırp)",
     onChannelUp: () -> Unit = {},
     onChannelDown: () -> Unit = {},
@@ -294,13 +300,17 @@ fun FullScreenMediaPlayer(
                     .padding(horizontal = 24.dp, vertical = 16.dp)
             ) {
                 if (duration > 0L || isCatchup) {
-                    val safeDuration = if (duration > 0L) duration else (currentPos + 60_000L).coerceAtLeast(1L)
+                                    val effectiveDuration = if (duration > 0L) duration else catchupDurationMs
+                if (effectiveDuration > 0L || isCatchup) {
+                    val safeDuration = if (effectiveDuration > 0L) effectiveDuration else (currentPos + 60_000L).coerceAtLeast(1L)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(formatMillis(currentPos), color = Color.White, fontSize = 11.sp)
                         Slider(
                             value = (currentPos.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f),
                             onValueChange = { frac ->
-                                if (duration > 0L) exoPlayer.seekTo((frac * duration).toLong())
+                                if (effectiveDuration > 0L) {
+                                    exoPlayer.seekTo((frac * effectiveDuration).toLong())
+                                }
                             },
                             modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
                             colors = SliderDefaults.colors(
@@ -308,7 +318,7 @@ fun FullScreenMediaPlayer(
                                 activeTrackColor = Color(0xFF00D2FF)
                             )
                         )
-                        Text(if (duration > 0L) formatMillis(duration) else "--:--", color = Color.White, fontSize = 11.sp)
+                        Text(if (effectiveDuration > 0L) formatMillis(effectiveDuration) else "--:--", color = Color.White, fontSize = 11.sp)
                     }
                 }
 
