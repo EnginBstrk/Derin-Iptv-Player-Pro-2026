@@ -157,6 +157,7 @@ fun LiveTvScreen(
     var isLoadingCatchup by remember { mutableStateOf(false) }
     var activeCatchupTitle by remember { mutableStateOf<String?>(null) }
     var activeCatchupDurationMs by remember { mutableLongStateOf(0L) }
+    var liveTimeshiftOffsetMin by remember { mutableIntStateOf(0) }
     var liveNowProgram by remember { mutableStateOf("Canlı Yayın") }
     var liveNextProgram by remember { mutableStateOf("Sonraki Program") }
 
@@ -261,6 +262,48 @@ fun LiveTvScreen(
         isFullscreen = true
     }
 
+         fun seekLiveTimeshift(deltaMinutes: Int) {
+        val ch = selectedChannel ?: return
+        if (!ch.hasCatchup) return
+
+        // 7 gün (10080 dakika) sınırları içinde ofseti hesapla
+        val newOffset = (liveTimeshiftOffsetMin + deltaMinutes).coerceIn(-10080, 0)
+        if (newOffset >= 0) {
+            // 0 dakikaya ulaşıldıysa doğrudan gerçek zamanlı canlı yayına dön
+            liveTimeshiftOffsetMin = 0
+            activeCatchupTitle = null
+            activeCatchupDurationMs = 0L
+            var cleanUrl = serverUrl.trim()
+            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+            val liveUrl = "${cleanUrl.trimEnd('/')}/live/$username/$password/${ch.streamId}.ts"
+            exoPlayer.setMediaItem(MediaItem.fromUri(liveUrl))
+            exoPlayer.prepare()
+            exoPlayer.playWhenReady = true
+            return
+        }
+
+        liveTimeshiftOffsetMin = newOffset
+        val targetMillis = System.currentTimeMillis() + (newOffset * 60_000L)
+        val timeshiftFormat = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US)
+        val displayFormat = java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault())
+        val startParam = timeshiftFormat.format(java.util.Date(targetMillis))
+        val durationMin = (-newOffset + 60).coerceAtMost(240)
+
+        var cleanUrl = serverUrl.trim()
+        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+        val timeshiftUrl = "${cleanUrl.trimEnd('/')}/timeshift/$username/$password/$durationMin/$startParam/${ch.streamId}.ts"
+
+        activeCatchupTitle = "⏪ CANLI GERİ SARMA (${newOffset} dk | ${displayFormat.format(java.util.Date(targetMillis))})"
+        activeCatchupDurationMs = durationMin * 60_000L
+        exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
+    }
+
+    fun returnToLiveStream() {
+        seekLiveTimeshift(-liveTimeshiftOffsetMin)
+    }   
+        
     DisposableEffect(Unit) {
         onDispose { exoPlayer.release() }
     }
@@ -315,17 +358,20 @@ fun LiveTvScreen(
             }
     ) {
         when {
-                                              isFullscreen -> {
+                                                          isFullscreen -> {
                 FullScreenMediaPlayer(
                     exoPlayer = exoPlayer,
                     title = selectedChannel?.name ?: "Canlı Yayın",
                     subtitle = activeCatchupTitle ?: liveNowProgram,
                     isLiveTv = activeCatchupTitle == null,
+                    hasCatchupSupport = selectedChannel?.hasCatchup == true,
                     isCatchup = activeCatchupTitle != null,
                     catchupDurationMs = activeCatchupDurationMs,
                     aspectRatioMode = aspectRatioMode,
                     onChannelUp = { switchChannel(-1) },
                     onChannelDown = { switchChannel(1) },
+                    onLiveTimeshiftSeek = { deltaMin -> seekLiveTimeshift(deltaMin) },
+                    onReturnToLive = { returnToLiveStream() },
                     onOpenMenu = { showRightDrawer = true },
                     onExitFullscreen = {
                         isFullscreen = false
