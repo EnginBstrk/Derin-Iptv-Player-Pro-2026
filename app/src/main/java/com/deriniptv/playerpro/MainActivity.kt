@@ -29,6 +29,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val prefs = getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE)
+        window.setBackgroundDrawableResource(android.R.color.transparent)
+        window.decorView.setBackgroundColor(android.graphics.Color.parseColor("#0A1120"))
 
         setContent {
             var serverUrl by remember { mutableStateOf(prefs.getString("server_url", "") ?: "") }
