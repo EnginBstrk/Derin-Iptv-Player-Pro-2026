@@ -508,43 +508,58 @@ private fun LeftNavigationSidebar(
             val isSelected = activeTab == tab.id
             val itemFocusMod = if (isSelected) Modifier.focusRequester(navColumnFocus) else Modifier
 
-            Column(
-                modifier = itemFocusMod
+           Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
+            var playerFocused by remember { mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .focusRequester(previewColumnFocus)
                     .fillMaxWidth()
-                    .background(
-                        when {
-                            isFocused -> AquaAccent.copy(alpha = 0.28f)
-                            isSelected -> Color(0xFF1E3A8A)
-                            else -> Color.Transparent
-                        },
-                        RoundedCornerShape(10.dp)
-                    )
-                    .border(
-                        if (isFocused) 1.5.dp else if (isSelected) 1.dp else 0.dp,
-                        if (isFocused || isSelected) AquaAccent else Color.Transparent,
-                        RoundedCornerShape(10.dp)
-                    )
+                    .weight(1f)
+                    .background(Color.Black, RoundedCornerShape(14.dp))
+                    .border(if (playerFocused) 2.5.dp else 1.5.dp, if (playerFocused) Color.White else AquaAccent, RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .onFocusChanged {
-                        isFocused = it.isFocused
-                        if (it.isFocused) onFocused()
+                        playerFocused = it.isFocused
+                        if (it.isFocused) onColumnFocused(3)
                     }
                     .focusable()
-                    .clickable { onSelectTab(tab.id) }
-                    .padding(vertical = 10.dp, horizontal = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .clickable { onToggleFullscreen() }
             ) {
-                Icon(
-                    imageVector = tab.icon,
-                    contentDescription = tab.label,
-                    tint = if (isSelected || isFocused) AquaAccent else TextSecondary,
-                    modifier = Modifier.size(22.dp)
+                AndroidView(
+                    factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } },
+                    modifier = Modifier.fillMaxSize()
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(CardDarkBlue, RoundedCornerShape(12.dp))
+                    .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
+                    .padding(12.dp)
+            ) {
                 Text(
-                    text = tab.label,
-                    color = if (isSelected || isFocused) Color.White else TextSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Medium,
+                    text = selectedChannel?.name ?: "Kanal Seçilmedi",
+                    color = AquaAccent,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = nowProgramText,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = nextProgramText,
+                    color = TextSecondary,
+                    fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
