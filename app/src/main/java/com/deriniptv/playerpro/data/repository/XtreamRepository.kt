@@ -326,77 +326,74 @@ class XtreamRepository(rawBaseUrl: String) {
             }
         }
 
-        suspend fun fetchCatchupPrograms(username: String, password: String, streamId: Int): Result<List<CatchupProgram>> =
-        withContext(Dispatchers.IO) {
-            try {
-                val body = api.getSimpleEpg(username, password, streamId)
-                val programs = mutableListOf<CatchupProgram>()
-                val displayFmt = SimpleDateFormat("dd MMM HH:mm", Locale("tr"))
-                val urlFmt = SimpleDateFormat("yyyy-MM-dd:HH-mm", Locale.US)
-                val rawDateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-                val nowSec = System.currentTimeMillis() / 1000
+            suspend fun fetchCatchupPrograms(
+        username: String,
+        password: String,
+        streamId: Int
+    ): Result<List<CatchupProgram>> = withContext(Dispatchers.IO) {
+        try {
+            val body = api.getSimpleEpg(username, password, streamId)
+            val programs = mutableListOf<CatchupProgram>()
+            val nowSec = System.currentTimeMillis() / 1000L
+            val sevenDaysAgoSec = nowSec - (7L * 24L * 60L * 60L)
+            val displayFormat = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault())
+            val timeshiftFormat = SimpleDateFormat("yyyy-MM-dd:HH-mm", Locale.US)
 
-                body.byteStream().use { stream ->
-                    val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
-                    reader.isLenient = true
-                    if (reader.peek() == JsonToken.BEGIN_OBJECT) {
-                        reader.beginObject()
-                        while (reader.hasNext()) {
-                            if (reader.nextName() == "epg_listings" && reader.peek() == JsonToken.BEGIN_ARRAY) {
-                                reader.beginArray()
+            body.byteStream().use { stream ->
+                val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
+                reader.isLenient = true
+                if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                    reader.beginObject()
+                    while (reader.hasNext()) {
+                        if (reader.nextName() == "epg_listings" && reader.peek() == JsonToken.BEGIN_ARRAY) {
+                            reader.beginArray()
+                            while (reader.hasNext()) {
+                                var id = ""
+                                var rawTitle = ""
+                                var startTs = 0L
+                                var stopTs = 0L
+                                var hasArchive = 1
+                                reader.beginObject()
                                 while (reader.hasNext()) {
-                                    var id = ""
-                                    var title = ""
-                                    var startStr = ""
-                                    var stopStr = ""
-                                    var startTs = 0L
-                                    var stopTs = 0L
-                                    reader.beginObject()
-                                    while (reader.hasNext()) {
-                                        when (reader.nextName()) {
-                                            "id" -> id = reader.nextStringSafe()
-                                            "title" -> title = decodeBase64Safe(reader.nextStringSafe())
-                                            "start" -> startStr = reader.nextStringSafe()
-                                            "end", "stop" -> stopStr = reader.nextStringSafe()
-                                            "start_timestamp" -> startTs = reader.nextStringSafe().toLongOrNull() ?: 0L
-                                            "stop_timestamp" -> stopTs = reader.nextStringSafe().toLongOrNull() ?: 0L
-                                            else -> reader.skipValue()
-                                        }
-                                    }
-                                    reader.endObject()
-                                    if (startTs == 0L && startStr.isNotBlank()) {
-                                        startTs = try { (rawDateFmt.parse(startStr)?.time ?: 0L) / 1000 } catch (e: Exception) { 0L }
-                                    }
-                                    if (stopTs == 0L && stopStr.isNotBlank()) {
-                                        stopTs = try { (rawDateFmt.parse(stopStr)?.time ?: 0L) / 1000 } catch (e: Exception) { 0L }
-                                    }
-                                    if (startTs > 0 && startTs < nowSec) {
-                                        val startDate = Date(startTs * 1000)
-                                        val durationMin = if (stopTs > startTs) ((stopTs - startTs) / 60).toInt().coerceAtLeast(1) else 60
-                                        programs.add(
-                                            CatchupProgram(
-                                                id = id,
-                                                title = title.ifBlank { "Arşiv Yayını" },
-                                                startFormatted = displayFmt.format(startDate),
-                                                timeshiftStart = urlFmt.format(startDate),
-                                                durationMinutes = durationMin
-                                            )
-                                        )
+                                    when (reader.nextName()) {
+                                        "id" -> id = reader.nextStringSafe()
+                                        "title" -> rawTitle = reader.nextStringSafe()
+                                        "start_timestamp" -> startTs = reader.nextStringSafe().toLongOrNull() ?: 0L
+                                        "stop_timestamp" -> stopTs = reader.nextStringSafe().toLongOrNull() ?: 0L
+                                        "has_archive" -> hasArchive = reader.nextIntSafe(1)
+                                        else -> reader.skipValue()
                                     }
                                 }
-                                reader.endArray()
-                            } else {
-                                reader.skipValue()
+                                reader.endObject()
+
+                                if (startTs in sevenDaysAgoSec until nowSec && hasArchive == 1) {
+                                    val title = decodeBase64Safe(rawTitle).ifBlank { "Geçmiş Yayın" }
+                                    val startDate = Date(startTs * 1000L)
+                                    val durationMin = if (stopTs > startTs) ((stopTs - startTs) / 60L).toInt().coerceAtLeast(1) else 60
+                                    programs.add(
+                                        CatchupProgram(
+                                            id = id,
+                                            title = title,
+                                            startFormatted = displayFormat.format(startDate),
+                                            timeshiftStart = timeshiftFormat.format(startDate),
+                                            durationMinutes = durationMin
+                                        )
+                                    )
+                                }
                             }
+                            reader.endArray()
+                        } else {
+                            reader.skipValue()
                         }
-                        reader.endObject()
                     }
+                    reader.endObject()
                 }
-                Result.success(programs.reversed())
-            } catch (e: Exception) {
-                Result.failure(e)
             }
+            Result.success(programs.reversed())
+        } catch (e: Exception) {
+            Result.failure(e)
         }
+    }
 
        suspend fun fetchShortEpg(
         username: String,
