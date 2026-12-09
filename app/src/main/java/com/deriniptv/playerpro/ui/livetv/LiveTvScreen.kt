@@ -230,7 +230,7 @@ fun LiveTvScreen(
         selectedChannel = filteredChannels[nextIdx]
     }
 
-        var activeCatchupIndex by remember { mutableIntStateOf(-1) }
+            var activeCatchupIndex by remember { mutableIntStateOf(-1) }
 
     fun loadCatchupForSelected() {
         val ch = selectedChannel ?: return
@@ -288,10 +288,8 @@ fun LiveTvScreen(
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
     }
-    var activeCatchupIndex by remember { mutableIntStateOf(-1) }
 
     fun playPreviousCatchupProgram() {
-
         val ch = selectedChannel ?: return
         if (!ch.hasCatchup || serverUrl.isBlank() || ch.streamId <= 0) return
         scope.launch {
