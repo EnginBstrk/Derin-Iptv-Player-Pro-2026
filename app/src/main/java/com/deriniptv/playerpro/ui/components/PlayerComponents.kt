@@ -180,7 +180,8 @@ fun FullScreenMediaPlayer(
     aspectRatioMode: String = "Doldur (kırp)",
     onChannelUp: () -> Unit = {},
     onChannelDown: () -> Unit = {},
-    onLiveTimeshiftSeek: (Int) -> Unit = {},
+    onPreviousProgram: () -> Unit = {},
+    onNextProgram: () -> Unit = {},
     onReturnToLive: () -> Unit = {},
     onOpenCatchupGuide: () -> Unit = {},
     onOpenMenu: () -> Unit = {},
@@ -385,12 +386,12 @@ fun FullScreenMediaPlayer(
                     }
                     OsdButton("⚙ Kalite", onClick = { activeDialog = "QUALITY" })
                     OsdButton("🔊 Ses", onClick = { activeDialog = "AUDIO" })
-                    OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
+                                        OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
                 }
             }
         }
 
-                            if (activeDialog != null) {
+        if (activeDialog != null) {
             TrackSelectionDialog(
                 exoPlayer = exoPlayer,
                 mode = activeDialog!!,
@@ -398,7 +399,6 @@ fun FullScreenMediaPlayer(
             )
         }
     }
-}
 }
 
 @Composable
