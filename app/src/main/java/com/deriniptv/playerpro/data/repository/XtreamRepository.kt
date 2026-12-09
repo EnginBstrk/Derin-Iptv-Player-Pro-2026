@@ -137,9 +137,9 @@ private fun buildResilientOkHttpClient(): OkHttpClient {
 }
 
 class XtreamRepository(rawBaseUrl: String) {
-    companion object {
+        companion object {
         private val sharedClient: OkHttpClient by lazy { buildResilientOkHttpClient() }
-        val shortEpgCache = ConcurrentHashMap<Int, Pair<String, String>>()
+        val shortEpgCache = ConcurrentHashMap<Int, Pair<Long, Pair<String, String>>>()
         fun clearEpgCache() {
             shortEpgCache.clear()
         }
