@@ -156,10 +156,10 @@ fun LiveTvScreen(
     var catchupPrograms by remember { mutableStateOf<List<CatchupProgram>>(emptyList()) }
     var isLoadingCatchup by remember { mutableStateOf(false) }
     var activeCatchupTitle by remember { mutableStateOf<String?>(null) }
-    var activeCatchupTitle by remember { mutableStateOf<String?>(null) }
     var activeCatchupDurationMs by remember { mutableLongStateOf(0L) }
     var liveNowProgram by remember { mutableStateOf("Canlı Yayın") }
     var liveNextProgram by remember { mutableStateOf("Sonraki Program") }
+
 
     LaunchedEffect(baseChannels) {
         if (baseChannels.isNotEmpty() && (selectedChannel == null || !baseChannels.contains(selectedChannel))) {
@@ -882,13 +882,14 @@ private fun LandscapeLiveTvBody(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = nextProgramText,
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                                        Text(
+                            text = if (isFavorite) "★ Favori" else "☆ Favori",
+                            color = if (favBtnFocused) Color.Black else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
         }
     }
