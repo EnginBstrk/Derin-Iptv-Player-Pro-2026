@@ -735,17 +735,17 @@ private fun LandscapeLiveTvBody(
                             .clickable { onSelectCategory(cat.id) }
                             .padding(horizontal = 10.dp, vertical = 10.dp)
                     ) {
-                        Text(
-                            text = cat.name,
-                            color = if (isSelected || isFocused) Color.White else TextSecondary,
-                            fontSize = 13.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                                       Text(
+                    text = nextProgramText,
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
+    }
+}
 
 @Composable
 private fun CatchupOverlayDialog(
