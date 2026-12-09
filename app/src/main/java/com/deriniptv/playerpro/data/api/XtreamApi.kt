@@ -7,11 +7,11 @@ import retrofit2.http.Streaming
 
 interface XtreamApi {
     @Streaming
-    @GET("player_api.php")
-    suspend fun getLiveCategories(
-        @Query("username") user: String,
-        @Query("password") pass: String,
-        @Query("action") action: String = "get_live_categories"
+        @GET("player_api.php?action=get_simple_data_table")
+    suspend fun getSimpleEpg(
+        @Query("username") username: String,
+        @Query("password") password: String,
+        @Query("stream_id") streamId: Int
     ): ResponseBody
 
     @Streaming
