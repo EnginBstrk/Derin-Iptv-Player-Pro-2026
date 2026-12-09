@@ -304,13 +304,13 @@ fun LiveTvScreen(
         seekLiveTimeshift(-liveTimeshiftOffsetMin)
     }
 
-        fun openCatchupForSelectedChannel() {
+            fun openCatchupForSelectedChannel() {
         val ch = selectedChannel ?: return
         showCatchupPanel = true
         isLoadingCatchup = true
         catchupPrograms = emptyList()
         scope.launch {
-            val res = repository.fetchCatchupPrograms(username, password, ch.streamId)
+            val res = XtreamRepository(serverUrl).fetchCatchupPrograms(username, password, ch.streamId)
             catchupPrograms = res.getOrDefault(emptyList())
             isLoadingCatchup = false
         }
