@@ -348,7 +348,7 @@ fun FullScreenMediaPlayer(
             }
         }
 
-        if (activeDialog != null) {
+               if (activeDialog != null) {
             TrackSelectionDialog(
                 exoPlayer = exoPlayer,
                 mode = activeDialog!!,
@@ -359,7 +359,7 @@ fun FullScreenMediaPlayer(
 }
 
 @Composable
-private fun OsdButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun OsdButton((text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var isFocused by remember { mutableStateOf(false) }
     Box(
         modifier = modifier
