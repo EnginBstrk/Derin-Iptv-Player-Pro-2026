@@ -216,7 +216,7 @@ fun FullScreenMediaPlayer(
             }
         }
 
-    Box(
+        Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
@@ -229,16 +229,16 @@ fun FullScreenMediaPlayer(
                         Key.DirectionDown, Key.ChannelDown -> {
                             if (!showControls && isLiveTv) { onChannelDown(); true } else false
                         }
-                                               Key.DirectionLeft -> {
-                            if (!showControls && isLiveTv && hasCatchupSupport) {
-                                onLiveTimeshiftSeek(-1)
+                        Key.DirectionLeft -> {
+                            if (!showControls && hasCatchupSupport) {
+                                onPreviousProgram()
                                 showControls = true
                                 true
                             } else false
                         }
                         Key.DirectionRight -> {
                             if (!showControls && isCatchup) {
-                                onLiveTimeshiftSeek(1)
+                                onNextProgram()
                                 showControls = true
                                 true
                             } else false
@@ -249,7 +249,7 @@ fun FullScreenMediaPlayer(
                         Key.Menu -> {
                             onOpenMenu(); true
                         }
-                                                                       Key.Back -> {
+                        Key.Back -> {
                             when {
                                 activeDialog != null -> { activeDialog = null; true }
                                 showControls -> { showControls = false; true }
@@ -386,7 +386,7 @@ fun FullScreenMediaPlayer(
                     }
                     OsdButton("⚙ Kalite", onClick = { activeDialog = "QUALITY" })
                     OsdButton("🔊 Ses", onClick = { activeDialog = "AUDIO" })
-                                        OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
+                    OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
                 }
             }
         }
