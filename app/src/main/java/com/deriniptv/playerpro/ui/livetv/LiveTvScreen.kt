@@ -556,10 +556,11 @@ private fun LeftNavigationSidebar(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = nextProgramText,
-                    color = TextSecondary,
-                    fontSize = 12.sp,
+                                Text(
+                    text = tab.label,
+                    color = if (isSelected || isFocused) Color.White else TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
