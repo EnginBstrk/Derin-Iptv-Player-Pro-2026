@@ -230,6 +230,97 @@ fun LiveTvScreen(
         selectedChannel = filteredChannels[nextIdx]
     }
 
+        var activeCatchupIndex by remember { mutableIntStateOf(-1) }
+
+    fun loadCatchupForSelected() {
+        val ch = selectedChannel ?: return
+        if (serverUrl.isBlank() || ch.streamId <= 0) return
+        showCatchupPanel = true
+        isLoadingCatchup = true
+        scope.launch {
+            var cleanUrl = serverUrl.trim()
+            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+            if (!cleanUrl.endsWith("/")) cleanUrl = "$cleanUrl/"
+            val repo = XtreamRepository(cleanUrl)
+            repo.fetchCatchupPrograms(username.trim(), password.trim(), ch.streamId)
+                .onSuccess { catchupPrograms = it }
+                .onFailure { catchupPrograms = emptyList() }
+            isLoadingCatchup = false
+        }
+    }
+
+    fun openCatchupForSelectedChannel() {
+        loadCatchupForSelected()
+    }
+
+    fun playCatchupAtIndex(index: Int, list: List<CatchupProgram> = catchupPrograms) {
+        val ch = selectedChannel ?: return
+        if (index !in list.indices) return
+        val prog = list[index]
+        activeCatchupIndex = index
+        var cleanUrl = serverUrl.trim()
+        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+        val baseUrl = cleanUrl.trimEnd('/')
+        val timeshiftUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/${prog.durationMinutes}/${prog.timeshiftStart}/${ch.streamId}.ts"
+        activeCatchupTitle = "⏪ ARŞİV: ${prog.title} (${prog.startFormatted})"
+        activeCatchupDurationMs = prog.durationMinutes.toLong() * 60_000L
+        exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
+        showCatchupPanel = false
+        isFullscreen = true
+    }
+
+    fun playCatchupProgram(prog: CatchupProgram) {
+        val idx = catchupPrograms.indexOf(prog).let { if (it >= 0) it else 0 }
+        playCatchupAtIndex(idx, catchupPrograms)
+    }
+
+    fun returnToLiveStream() {
+        val ch = selectedChannel ?: return
+        activeCatchupIndex = -1
+        activeCatchupTitle = null
+        activeCatchupDurationMs = 0L
+        var cleanUrl = serverUrl.trim()
+        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+        val liveUrl = "${cleanUrl.trimEnd('/')}/live/${username.trim()}/${password.trim()}/${ch.streamId}.ts"
+        exoPlayer.setMediaItem(MediaItem.fromUri(liveUrl))
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
+    }
+    var activeCatchupIndex by remember { mutableIntStateOf(-1) }
+
+    fun playPreviousCatchupProgram() {
+
+        val ch = selectedChannel ?: return
+        if (!ch.hasCatchup || serverUrl.isBlank() || ch.streamId <= 0) return
+        scope.launch {
+            val list = if (catchupPrograms.isNotEmpty()) {
+                catchupPrograms
+            } else {
+                var cleanUrl = serverUrl.trim()
+                if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+                if (!cleanUrl.endsWith("/")) cleanUrl = "$cleanUrl/"
+                val loaded = XtreamRepository(cleanUrl)
+                    .fetchCatchupPrograms(username.trim(), password.trim(), ch.streamId)
+                    .getOrDefault(emptyList())
+                catchupPrograms = loaded
+                loaded
+            }
+            if (list.isEmpty()) return@launch
+            val nextIdx = if (activeCatchupIndex == -1) 0 else (activeCatchupIndex + 1).coerceAtMost(list.lastIndex)
+            playCatchupAtIndex(nextIdx, list)
+        }
+    }
+
+    fun playNextCatchupProgram() {
+        if (catchupPrograms.isEmpty() || activeCatchupIndex <= 0) {
+            returnToLiveStream()
+        } else {
+            playCatchupAtIndex(activeCatchupIndex - 1, catchupPrograms)
+        }
+    }
+
     fun loadCatchupForSelected() {
         val ch = selectedChannel ?: return
         if (serverUrl.isBlank() || ch.streamId <= 0) return
@@ -262,58 +353,51 @@ fun LiveTvScreen(
         isFullscreen = true
     }
 
-         fun seekLiveTimeshift(deltaMinutes: Int) {
+           fun returnToLiveStream() {
         val ch = selectedChannel ?: return
-        if (!ch.hasCatchup) return
-
-        // 7 gün (10080 dakika) sınırları içinde ofseti hesapla
-        val newOffset = (liveTimeshiftOffsetMin + deltaMinutes).coerceIn(-10080, 0)
-        if (newOffset >= 0) {
-            // 0 dakikaya ulaşıldıysa doğrudan gerçek zamanlı canlı yayına dön
-            liveTimeshiftOffsetMin = 0
-            activeCatchupTitle = null
-            activeCatchupDurationMs = 0L
-            var cleanUrl = serverUrl.trim()
-            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
-            val liveUrl = "${cleanUrl.trimEnd('/')}/live/$username/$password/${ch.streamId}.ts"
-            exoPlayer.setMediaItem(MediaItem.fromUri(liveUrl))
-            exoPlayer.prepare()
-            exoPlayer.playWhenReady = true
-            return
-        }
-
-        liveTimeshiftOffsetMin = newOffset
-        val targetMillis = System.currentTimeMillis() + (newOffset * 60_000L)
-        val timeshiftFormat = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US)
-        val displayFormat = java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault())
-        val startParam = timeshiftFormat.format(java.util.Date(targetMillis))
-        val durationMin = (-newOffset + 60).coerceAtMost(240)
-
+        activeCatchupIndex = -1
+        activeCatchupTitle = null
+        activeCatchupDurationMs = 0L
         var cleanUrl = serverUrl.trim()
         if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
-        val timeshiftUrl = "${cleanUrl.trimEnd('/')}/timeshift/$username/$password/$durationMin/$startParam/${ch.streamId}.ts"
-
-        activeCatchupTitle = "⏪ CANLI GERİ SARMA (${newOffset} dk | ${displayFormat.format(java.util.Date(targetMillis))})"
-        activeCatchupDurationMs = durationMin * 60_000L
-        exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
+        val liveUrl = "${cleanUrl.trimEnd('/')}/live/${username.trim()}/${password.trim()}/${ch.streamId}.ts"
+        exoPlayer.setMediaItem(MediaItem.fromUri(liveUrl))
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
     }
 
-        fun returnToLiveStream() {
-        seekLiveTimeshift(-liveTimeshiftOffsetMin)
+    fun playPreviousCatchupProgram() {
+        val ch = selectedChannel ?: return
+        if (!ch.hasCatchup || serverUrl.isBlank() || ch.streamId <= 0) return
+        scope.launch {
+            val list = if (catchupPrograms.isNotEmpty()) {
+                catchupPrograms
+            } else {
+                var cleanUrl = serverUrl.trim()
+                if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+                if (!cleanUrl.endsWith("/")) cleanUrl = "$cleanUrl/"
+                val loaded = XtreamRepository(cleanUrl)
+                    .fetchCatchupPrograms(username.trim(), password.trim(), ch.streamId)
+                    .getOrDefault(emptyList())
+                catchupPrograms = loaded
+                loaded
+            }
+            if (list.isEmpty()) return@launch
+            val nextIdx = if (activeCatchupIndex == -1) 0 else (activeCatchupIndex + 1).coerceAtMost(list.lastIndex)
+            playCatchupAtIndex(nextIdx, list)
+        }
     }
 
-            fun openCatchupForSelectedChannel() {
-        val ch = selectedChannel ?: return
-        showCatchupPanel = true
-        isLoadingCatchup = true
-        catchupPrograms = emptyList()
-        scope.launch {
-            val res = XtreamRepository(serverUrl).fetchCatchupPrograms(username, password, ch.streamId)
-            catchupPrograms = res.getOrDefault(emptyList())
-            isLoadingCatchup = false
+    fun playNextCatchupProgram() {
+        if (catchupPrograms.isEmpty() || activeCatchupIndex <= 0) {
+            returnToLiveStream()
+        } else {
+            playCatchupAtIndex(activeCatchupIndex - 1, catchupPrograms)
         }
+    }
+
+    fun openCatchupForSelectedChannel() {
+        loadCatchupForSelected()
     }
 
     DisposableEffect(Unit) {
@@ -381,7 +465,8 @@ fun LiveTvScreen(
                     aspectRatioMode = aspectRatioMode,
                     onChannelUp = { switchChannel(-1) },
                     onChannelDown = { switchChannel(1) },
-                    onLiveTimeshiftSeek = { deltaMin -> seekLiveTimeshift(deltaMin) },
+                    onPreviousProgram = { playPreviousCatchupProgram() },
+                    onNextProgram = { playNextCatchupProgram() },
                     onReturnToLive = { returnToLiveStream() },
                     onOpenCatchupGuide = {
                         isFullscreen = false
@@ -394,6 +479,7 @@ fun LiveTvScreen(
                     }
                 )
             }
+
             isPortrait -> {
                 PortraitLiveTvBody(
                     exoPlayer = exoPlayer,
