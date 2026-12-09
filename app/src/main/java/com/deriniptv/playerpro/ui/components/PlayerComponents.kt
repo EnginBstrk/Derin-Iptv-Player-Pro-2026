@@ -348,7 +348,7 @@ fun FullScreenMediaPlayer(
             }
         }
 
-                      if (activeDialog != null) {
+                            if (activeDialog != null) {
             TrackSelectionDialog(
                 exoPlayer = exoPlayer,
                 mode = activeDialog!!,
@@ -356,6 +356,7 @@ fun FullScreenMediaPlayer(
             )
         }
     }
+}
 }
 
 @Composable
