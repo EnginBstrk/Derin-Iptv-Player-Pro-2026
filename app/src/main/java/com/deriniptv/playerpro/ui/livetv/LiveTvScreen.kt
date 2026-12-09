@@ -943,116 +943,6 @@ private fun LandscapeLiveTvBody(
     }
 }
 
-        Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(channels) { channel ->
-                    var isFocused by remember { mutableStateOf(false) }
-                    val isSelected = selectedChannel == channel
-                    val chFocusMod = if (isSelected) Modifier.focusRequester(channelColumnFocus) else Modifier
-                    Row(
-                        modifier = chFocusMod
-                            .fillMaxWidth()
-                            .padding(vertical = 3.dp)
-                            .background(
-                                when {
-                                    isFocused -> AquaAccent.copy(alpha = 0.28f)
-                                    isSelected -> Color(0xFF1E3A8A)
-                                    else -> CardDarkBlue
-                                },
-                                RoundedCornerShape(8.dp)
-                            )
-                            .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
-                            .onFocusChanged {
-                                isFocused = it.isFocused
-                                if (it.isFocused) onColumnFocused(2)
-                            }
-                            .focusable()
-                            .clickable { onSelectChannel(channel) }
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (showChannelNumbers) {
-                            Text(channel.number.toString(), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(32.dp))
-                        }
-                        AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(28.dp).padding(end = 8.dp))
-                        Text(
-                            text = channel.name,
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (showBadge && channel.hasCatchup) {
-                            Text("⏪", fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-        }
-
-        Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
-            var playerFocused by remember { mutableStateOf(false) }
-            Box(
-                modifier = Modifier
-                    .focusRequester(previewColumnFocus)
-                    .fillMaxWidth()
-                    .height(190.dp)
-                    .background(Color.Black, RoundedCornerShape(14.dp))
-                    .border(if (playerFocused) 2.5.dp else 1.5.dp, if (playerFocused) Color.White else AquaAccent, RoundedCornerShape(14.dp))
-                    .clip(RoundedCornerShape(14.dp))
-                    .onFocusChanged {
-                        playerFocused = it.isFocused
-                        if (it.isFocused) onColumnFocused(3)
-                    }
-                    .focusable()
-                    .clickable { onToggleFullscreen() }
-            ) {
-                AndroidView(
-                    factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } },
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .background(CardDarkBlue, RoundedCornerShape(12.dp))
-                    .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
-                    .padding(12.dp)
-            ) {
-                Text(
-                    text = selectedChannel?.name ?: "Kanal Seçilmedi",
-                    color = AquaAccent,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = nowProgramText,
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = nextProgramText,
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun CatchupOverlayDialog(
     channelName: String,
@@ -1136,7 +1026,7 @@ private fun CatchupOverlayDialog(
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(prog.startFormatted, color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(95.dp))
+                                                                Text(prog.startFormatted, color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(95.dp))
                                 Text(prog.title, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("▶ İzle", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
