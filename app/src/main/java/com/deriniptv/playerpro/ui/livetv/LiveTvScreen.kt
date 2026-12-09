@@ -508,8 +508,8 @@ private fun LeftNavigationSidebar(
             val isSelected = activeTab == tab.id
             val itemFocusMod = if (isSelected) Modifier.focusRequester(navColumnFocus) else Modifier
 
-           Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
-            var playerFocused by remember { mutableStateOf(false) }
+                Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
+         var playerFocused by remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
                     .focusRequester(previewColumnFocus)
@@ -556,7 +556,7 @@ private fun LeftNavigationSidebar(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(3.dp))
-                                Text(
+                Text(
                     text = tab.label,
                     color = if (isSelected || isFocused) Color.White else TextSecondary,
                     fontSize = 11.sp,
