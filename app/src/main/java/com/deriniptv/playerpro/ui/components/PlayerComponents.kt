@@ -180,8 +180,9 @@ fun FullScreenMediaPlayer(
     aspectRatioMode: String = "Doldur (kırp)",
     onChannelUp: () -> Unit = {},
     onChannelDown: () -> Unit = {},
-    onLiveTimeshiftSeek: (Int) -> Unit = {}, // Dakika cinsinden geri/ileri atlama (-1, -5, +5)
+    onLiveTimeshiftSeek: (Int) -> Unit = {},
     onReturnToLive: () -> Unit = {},
+    onOpenCatchupGuide: () -> Unit = {},
     onOpenMenu: () -> Unit = {},
     onExitFullscreen: () -> Unit
 ) {
@@ -353,6 +354,9 @@ fun FullScreenMediaPlayer(
                     if (isCatchup) {
                         OsdButton("⏩ +5dk", onClick = { onLiveTimeshiftSeek(5) })
                         OsdButton("🔴 CANLIYA DÖN", onClick = onReturnToLive)
+                    }
+                    if (hasCatchupSupport) {
+                        OsdButton("📅 Yayın Akışı", onClick = onOpenCatchupGuide)
                     }
                     OsdButton("⚙ Kalite", onClick = { activeDialog = "QUALITY" })
                     OsdButton("🔊 Ses", onClick = { activeDialog = "AUDIO" })
