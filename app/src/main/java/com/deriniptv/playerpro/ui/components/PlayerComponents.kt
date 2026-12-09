@@ -174,11 +174,14 @@ fun FullScreenMediaPlayer(
     title: String,
     subtitle: String = "",
     isLiveTv: Boolean = false,
+    hasCatchupSupport: Boolean = false,
     isCatchup: Boolean = false,
     catchupDurationMs: Long = 0L,
     aspectRatioMode: String = "Doldur (kırp)",
     onChannelUp: () -> Unit = {},
     onChannelDown: () -> Unit = {},
+    onLiveTimeshiftSeek: (Int) -> Unit = {}, // Dakika cinsinden geri/ileri atlama (-1, -5, +5)
+    onReturnToLive: () -> Unit = {},
     onOpenMenu: () -> Unit = {},
     onExitFullscreen: () -> Unit
 ) {
@@ -224,16 +227,16 @@ fun FullScreenMediaPlayer(
                         Key.DirectionDown, Key.ChannelDown -> {
                             if (!showControls && isLiveTv) { onChannelDown(); true } else false
                         }
-                        Key.DirectionLeft -> {
-                            if (!showControls) {
-                                exoPlayer.seekTo((exoPlayer.currentPosition - 10_000).coerceAtLeast(0L))
+                                               Key.DirectionLeft -> {
+                            if (!showControls && isLiveTv && hasCatchupSupport) {
+                                onLiveTimeshiftSeek(-1)
                                 showControls = true
                                 true
                             } else false
                         }
                         Key.DirectionRight -> {
-                            if (!showControls) {
-                                exoPlayer.seekTo(exoPlayer.currentPosition + 10_000)
+                            if (!showControls && isCatchup) {
+                                onLiveTimeshiftSeek(1)
                                 showControls = true
                                 true
                             } else false
@@ -322,7 +325,7 @@ fun FullScreenMediaPlayer(
                     }
                 }
 
-                Row(
+                                Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
@@ -330,16 +333,26 @@ fun FullScreenMediaPlayer(
                     if (isLiveTv) {
                         OsdButton("▲ Kanal+", onClick = onChannelUp)
                         OsdButton("▼ Kanal-", onClick = onChannelDown)
+                        if (hasCatchupSupport) {
+                            OsdButton("⏪ -5dk", onClick = { onLiveTimeshiftSeek(-5) })
+                            OsdButton("⏪ -1dk", onClick = { onLiveTimeshiftSeek(-1) })
+                        }
                     } else {
                         OsdButton("⏪ -10sn", onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000).coerceAtLeast(0L)) })
                     }
+
                     OsdButton(
                         text = if (isPlaying) "⏸ Duraklat" else "▶ Oynat",
                         modifier = Modifier.focusRequester(playPauseFocus),
                         onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
                     )
+
                     if (!isLiveTv) {
                         OsdButton("⏩ +10sn", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
+                    }
+                    if (isCatchup) {
+                        OsdButton("⏩ +5dk", onClick = { onLiveTimeshiftSeek(5) })
+                        OsdButton("🔴 CANLIYA DÖN", onClick = onReturnToLive)
                     }
                     OsdButton("⚙ Kalite", onClick = { activeDialog = "QUALITY" })
                     OsdButton("🔊 Ses", onClick = { activeDialog = "AUDIO" })
