@@ -840,7 +840,7 @@ private fun LandscapeLiveTvBody(
                             .clickable { onToggleFavorite() }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                                                Text(
+                                                                     Text(
                             text = if (isFavorite) "★ Favori" else "☆ Favori",
                             color = if (favBtnFocused) Color.Black else Color.White,
                             fontSize = 12.sp,
@@ -851,7 +851,6 @@ private fun LandscapeLiveTvBody(
             }
         }
     }
-}
 
 @Composable
 private fun CatchupOverlayDialog(
