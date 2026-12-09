@@ -319,6 +319,8 @@ fun LiveTvScreen(
         }
     }
 
+      var activeCatchupIndex by remember { mutableIntStateOf(-1) }
+
     fun loadCatchupForSelected() {
         val ch = selectedChannel ?: return
         if (serverUrl.isBlank() || ch.streamId <= 0) return
@@ -336,12 +338,19 @@ fun LiveTvScreen(
         }
     }
 
-        fun playCatchupProgram(prog: CatchupProgram) {
+    fun openCatchupForSelectedChannel() {
+        loadCatchupForSelected()
+    }
+
+    fun playCatchupAtIndex(index: Int, list: List<CatchupProgram> = catchupPrograms) {
         val ch = selectedChannel ?: return
+        if (index !in list.indices) return
+        val prog = list[index]
+        activeCatchupIndex = index
         var cleanUrl = serverUrl.trim()
         if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
         val baseUrl = cleanUrl.trimEnd('/')
-        val timeshiftUrl = "$baseUrl/timeshift/$username/$password/${prog.durationMinutes}/${prog.timeshiftStart}/${ch.streamId}.ts"
+        val timeshiftUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/${prog.durationMinutes}/${prog.timeshiftStart}/${ch.streamId}.ts"
         activeCatchupTitle = "⏪ ARŞİV: ${prog.title} (${prog.startFormatted})"
         activeCatchupDurationMs = prog.durationMinutes.toLong() * 60_000L
         exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
@@ -351,7 +360,12 @@ fun LiveTvScreen(
         isFullscreen = true
     }
 
-           fun returnToLiveStream() {
+    fun playCatchupProgram(prog: CatchupProgram) {
+        val idx = catchupPrograms.indexOf(prog).let { if (it >= 0) it else 0 }
+        playCatchupAtIndex(idx, catchupPrograms)
+    }
+
+    fun returnToLiveStream() {
         val ch = selectedChannel ?: return
         activeCatchupIndex = -1
         activeCatchupTitle = null
@@ -392,10 +406,6 @@ fun LiveTvScreen(
         } else {
             playCatchupAtIndex(activeCatchupIndex - 1, catchupPrograms)
         }
-    }
-
-    fun openCatchupForSelectedChannel() {
-        loadCatchupForSelected()
     }
 
     DisposableEffect(Unit) {
