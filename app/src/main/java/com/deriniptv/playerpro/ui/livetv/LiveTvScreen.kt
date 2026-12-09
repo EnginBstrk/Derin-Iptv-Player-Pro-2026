@@ -358,7 +358,7 @@ fun LiveTvScreen(
             }
     ) {
         when {
-                                                          isFullscreen -> {
+                                                                   isFullscreen -> {
                 FullScreenMediaPlayer(
                     exoPlayer = exoPlayer,
                     title = selectedChannel?.name ?: "Canlı Yayın",
@@ -372,6 +372,10 @@ fun LiveTvScreen(
                     onChannelDown = { switchChannel(1) },
                     onLiveTimeshiftSeek = { deltaMin -> seekLiveTimeshift(deltaMin) },
                     onReturnToLive = { returnToLiveStream() },
+                    onOpenCatchupGuide = {
+                        isFullscreen = false
+                        openCatchupForSelectedChannel()
+                    },
                     onOpenMenu = { showRightDrawer = true },
                     onExitFullscreen = {
                         isFullscreen = false
@@ -787,6 +791,40 @@ private fun LandscapeLiveTvBody(
                             fontSize = 13.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = nextProgramText,
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (selectedChannel?.hasCatchup == true) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    var catchupBtnFocused by remember { mutableStateOf(false) }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(if (catchupBtnFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(8.dp))
+                            .border(1.dp, if (catchupBtnFocused) Color.White else AquaAccent, RoundedCornerShape(8.dp))
+                            .onFocusChanged {
+                                catchupBtnFocused = it.isFocused
+                                if (it.isFocused) onColumnFocused(3)
+                            }
+                            .focusable()
+                            .clickable { onOpenCatchup() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "⏪ Kaçırılan Yayınlar (7 Gün)",
+                            color = if (catchupBtnFocused) Color.Black else AquaAccent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                            
                         )
                     }
                 }
