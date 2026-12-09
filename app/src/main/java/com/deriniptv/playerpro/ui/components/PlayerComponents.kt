@@ -336,7 +336,7 @@ fun FullScreenMediaPlayer(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                Row(
+                                Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
@@ -373,22 +373,6 @@ fun FullScreenMediaPlayer(
                     OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
                 }
             }
-
-                    if (!isLiveTv) {
-                        OsdButton("⏩ +10sn", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
-                    }
-                    if (isCatchup) {
-                        OsdButton("⏩ +5dk", onClick = { onLiveTimeshiftSeek(5) })
-                        OsdButton("🔴 CANLIYA DÖN", onClick = onReturnToLive)
-                    }
-                    if (hasCatchupSupport) {
-                        OsdButton("📅 Yayın Akışı", onClick = onOpenCatchupGuide)
-                    }
-                    OsdButton("⚙ Kalite", onClick = { activeDialog = "QUALITY" })
-                    OsdButton("🔊 Ses", onClick = { activeDialog = "AUDIO" })
-                                       OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
-                }
-            }
         }
 
         if (activeDialog != null) {
@@ -409,6 +393,7 @@ private fun OsdButton(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     Box(
+
         modifier = modifier
             .background(if (isFocused) Color(0xFF00D2FF) else Color(0xFF131E36), RoundedCornerShape(8.dp))
             .border(1.5.dp, if (isFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
