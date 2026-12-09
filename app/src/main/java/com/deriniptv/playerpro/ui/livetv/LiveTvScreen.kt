@@ -826,63 +826,21 @@ private fun LandscapeLiveTvBody(
             }
         }
 
-        Column(
-            modifier = Modifier
-                .weight(0.38f)
-                .fillMaxHeight()
-        ) {
-            var playerFocused by remember { mutableStateOf(false) }
-            Box(
-                modifier = Modifier
-                    .focusRequester(previewColumnFocus)
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .background(Color.Black, RoundedCornerShape(14.dp))
-                    .border(
-                        if (playerFocused) 2.5.dp else 1.5.dp,
-                        if (playerFocused) Color.White else AquaAccent,
-                        RoundedCornerShape(14.dp)
-                    )
-                    .clip(RoundedCornerShape(14.dp))
-                    .onFocusChanged {
-                        playerFocused = it.isFocused
-                        if (it.isFocused) onColumnFocused(3)
-                    }
-                    .focusable()
-                    .clickable { onToggleFullscreen() }
-            ) {
-                AndroidView(
-                    factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } },
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(CardDarkBlue, RoundedCornerShape(12.dp))
-                    .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
-                    .padding(12.dp)
-            ) {
-                Text(
-                    text = selectedChannel?.name ?: "Kanal Seçilmedi",
-                    color = AquaAccent,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = nowProgramText,
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    var favBtnFocused by remember { mutableStateOf(false) }
+                    Box(
+                        modifier = Modifier
+                            .background(if (favBtnFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(8.dp))
+                            .border(1.dp, if (favBtnFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
+                            .onFocusChanged {
+                                favBtnFocused = it.isFocused
+                                if (it.isFocused) onColumnFocused(3)
+                            }
+                            .focusable()
+                            .clickable { onToggleFavorite() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
                             text = if (isFavorite) "★ Favori" else "☆ Favori",
                             color = if (favBtnFocused) Color.Black else Color.White,
                             fontSize = 12.sp,
@@ -897,6 +855,7 @@ private fun LandscapeLiveTvBody(
 
 @Composable
 private fun CatchupOverlayDialog(
+
     channelName: String,
     isPortrait: Boolean,
     isLoading: Boolean,
