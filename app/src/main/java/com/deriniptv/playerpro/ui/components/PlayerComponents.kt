@@ -296,18 +296,22 @@ fun FullScreenMediaPlayer(
                 }
             }
 
-            Column(
+                        Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .background(Color(0xDD0A1120))
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                    .padding(horizontal = 24.dp, vertical = 14.dp)
             ) {
-                if (duration > 0L || isCatchup) {
-                                    val effectiveDuration = if (duration > 0L) duration else catchupDurationMs
+                val effectiveDuration = if (duration > 0L) duration else catchupDurationMs
                 if (effectiveDuration > 0L || isCatchup) {
                     val safeDuration = if (effectiveDuration > 0L) effectiveDuration else (currentPos + 60_000L).coerceAtLeast(1L)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(28.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(formatMillis(currentPos), color = Color.White, fontSize = 11.sp)
                         Slider(
                             value = (currentPos.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f),
@@ -316,17 +320,22 @@ fun FullScreenMediaPlayer(
                                     exoPlayer.seekTo((frac * effectiveDuration).toLong())
                                 }
                             },
-                            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(20.dp)
+                                .padding(horizontal = 10.dp),
                             colors = SliderDefaults.colors(
                                 thumbColor = Color(0xFF00D2FF),
-                                activeTrackColor = Color(0xFF00D2FF)
+                                activeTrackColor = Color(0xFF00D2FF),
+                                inactiveTrackColor = Color(0xFF334155)
                             )
                         )
                         Text(if (effectiveDuration > 0L) formatMillis(effectiveDuration) else "--:--", color = Color.White, fontSize = 11.sp)
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                                Row(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
@@ -334,11 +343,11 @@ fun FullScreenMediaPlayer(
                     if (isLiveTv) {
                         OsdButton("▲ Kanal+", onClick = onChannelUp)
                         OsdButton("▼ Kanal-", onClick = onChannelDown)
-                        if (hasCatchupSupport) {
-                            OsdButton("⏪ -5dk", onClick = { onLiveTimeshiftSeek(-5) })
-                            OsdButton("⏪ -1dk", onClick = { onLiveTimeshiftSeek(-1) })
-                        }
-                    } else {
+                    }
+                    if (hasCatchupSupport) {
+                        OsdButton("⏮ Önceki Yayın", onClick = onPreviousProgram)
+                    }
+                    if (!isLiveTv) {
                         OsdButton("⏪ -10sn", onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000).coerceAtLeast(0L)) })
                     }
 
@@ -347,6 +356,22 @@ fun FullScreenMediaPlayer(
                         modifier = Modifier.focusRequester(playPauseFocus),
                         onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
                     )
+
+                    if (!isLiveTv) {
+                        OsdButton("⏩ +10sn", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
+                    }
+                    if (isCatchup) {
+                        OsdButton("⏭ Sonraki Yayın", onClick = onNextProgram)
+                        OsdButton("🔴 Canlı Yayın", onClick = onReturnToLive)
+                    }
+                    if (hasCatchupSupport) {
+                        OsdButton("📅 Yayın Akışı", onClick = onOpenCatchupGuide)
+                    }
+                    OsdButton("⚙ Kalite", onClick = { activeDialog = "QUALITY" })
+                    OsdButton("🔊 Ses", onClick = { activeDialog = "AUDIO" })
+                    OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
+                }
+            }
 
                     if (!isLiveTv) {
                         OsdButton("⏩ +10sn", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
