@@ -2,7 +2,6 @@ package com.deriniptv.playerpro.data.repository
 
 import android.util.Base64
 import com.deriniptv.playerpro.ui.livetv.ChannelItem
-import com.deriniptv.playerpro.ui.vod.EpisodeItem
 import com.deriniptv.playerpro.ui.vod.VodItem
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
@@ -11,18 +10,30 @@ import kotlinx.coroutines.withContext
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody
 import okhttp3.dnsoverhttps.DnsOverHttps
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.GET
+import retrofit2.http.Query
+import retrofit2.http.Streaming
 import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.UnknownHostException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 data class CategoryItem(val id: String, val name: String)
+data class EpisodeItem(
+    val id: Int,
+    val title: String,
+    val season: Int,
+    val episodeNum: Int,
+    val extension: String = "mp4"
+)
 data class CatchupProgram(
     val id: String,
     val title: String,
@@ -31,10 +42,71 @@ data class CatchupProgram(
     val durationMinutes: Int
 )
 
+interface XtreamApiService {
+    @GET("player_api.php")
+    suspend fun authenticate(
+        @Query("username") username: String,
+        @Query("password") password: String
+    ): ResponseBody
+
+    @GET("player_api.php?action=get_live_categories")
+    suspend fun getLiveCategories(
+        @Query("username") username: String,
+        @Query("password") password: String
+    ): ResponseBody
+
+    @GET("player_api.php?action=get_vod_categories")
+    suspend fun getVodCategories(
+        @Query("username") username: String,
+        @Query("password") password: String
+    ): ResponseBody
+
+    @GET("player_api.php?action=get_series_categories")
+    suspend fun getSeriesCategories(
+        @Query("username") username: String,
+        @Query("password") password: String
+    ): ResponseBody
+
+    @Streaming
+    @GET("player_api.php?action=get_live_streams")
+    suspend fun getLiveStreams(
+        @Query("username") username: String,
+        @Query("password") password: String
+    ): ResponseBody
+
+    @Streaming
+    @GET("player_api.php?action=get_vod_streams")
+    suspend fun getVodStreams(
+        @Query("username") username: String,
+        @Query("password") password: String
+    ): ResponseBody
+
+    @Streaming
+    @GET("player_api.php?action=get_series")
+    suspend fun getSeries(
+        @Query("username") username: String,
+        @Query("password") password: String
+    ): ResponseBody
+
+    @GET("player_api.php?action=get_series_info")
+    suspend fun getSeriesInfo(
+        @Query("username") username: String,
+        @Query("password") password: String,
+        @Query("series_id") seriesId: Int
+    ): ResponseBody
+
+    @GET("player_api.php?action=get_short_epg&limit=20")
+    suspend fun getSimpleEpg(
+        @Query("username") username: String,
+        @Query("password") password: String,
+        @Query("stream_id") streamId: Int
+    ): ResponseBody
+}
+
 private fun buildResilientOkHttpClient(): OkHttpClient {
     val bootstrapClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
         .build()
 
     val dohDns = DnsOverHttps.Builder()
@@ -65,8 +137,15 @@ private fun buildResilientOkHttpClient(): OkHttpClient {
 }
 
 class XtreamRepository(rawBaseUrl: String) {
+    companion object {
+        private val sharedClient: OkHttpClient by lazy { buildResilientOkHttpClient() }
+        val shortEpgCache = ConcurrentHashMap<Int, Pair<String, String>>()
+        fun clearEpgCache() {
+            shortEpgCache.clear()
+        }
+    }
+
     private val baseUrl = if (rawBaseUrl.trim().endsWith("/")) rawBaseUrl.trim() else "${rawBaseUrl.trim()}/"
-    private val sharedClient = buildResilientOkHttpClient()
 
     private val api: XtreamApiService = Retrofit.Builder()
         .baseUrl(baseUrl)
