@@ -156,7 +156,9 @@ fun LiveTvScreen(
     var catchupPrograms by remember { mutableStateOf<List<CatchupProgram>>(emptyList()) }
     var isLoadingCatchup by remember { mutableStateOf(false) }
     var activeCatchupTitle by remember { mutableStateOf<String?>(null) }
-        var liveNowProgram by remember { mutableStateOf("Canlı Yayın") }
+    var activeCatchupTitle by remember { mutableStateOf<String?>(null) }
+    var activeCatchupDurationMs by remember { mutableLongStateOf(0L) }
+    var liveNowProgram by remember { mutableStateOf("Canlı Yayın") }
     var liveNextProgram by remember { mutableStateOf("Sonraki Program") }
 
     LaunchedEffect(baseChannels) {
@@ -244,11 +246,14 @@ fun LiveTvScreen(
         }
     }
 
-    fun playCatchupProgram(prog: CatchupProgram) {
+        fun playCatchupProgram(prog: CatchupProgram) {
         val ch = selectedChannel ?: return
-        val baseUrl = serverUrl.trimEnd('/')
+        var cleanUrl = serverUrl.trim()
+        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+        val baseUrl = cleanUrl.trimEnd('/')
         val timeshiftUrl = "$baseUrl/timeshift/$username/$password/${prog.durationMinutes}/${prog.timeshiftStart}/${ch.streamId}.ts"
         activeCatchupTitle = "⏪ ARŞİV: ${prog.title} (${prog.startFormatted})"
+        activeCatchupDurationMs = prog.durationMinutes.toLong() * 60_000L
         exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
@@ -310,13 +315,14 @@ fun LiveTvScreen(
             }
     ) {
         when {
-                                  isFullscreen -> {
+                                              isFullscreen -> {
                 FullScreenMediaPlayer(
                     exoPlayer = exoPlayer,
                     title = selectedChannel?.name ?: "Canlı Yayın",
                     subtitle = activeCatchupTitle ?: liveNowProgram,
                     isLiveTv = activeCatchupTitle == null,
                     isCatchup = activeCatchupTitle != null,
+                    catchupDurationMs = activeCatchupDurationMs,
                     aspectRatioMode = aspectRatioMode,
                     onChannelUp = { switchChannel(-1) },
                     onChannelDown = { switchChannel(1) },
@@ -755,32 +761,10 @@ private fun LandscapeLiveTvBody(
                 .weight(0.40f)
                 .fillMaxHeight()
         ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = onSearchChange,
-                placeholder = { Text("Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-                    .onFocusChanged { if (it.isFocused) onColumnFocused(2) },
-                shape = RoundedCornerShape(10.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AquaAccent,
-                    unfocusedBorderColor = Color(0xFF2B3F66),
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    focusedContainerColor = CardDarkBlue,
-                    unfocusedContainerColor = CardDarkBlue
-                )
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
+                    Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(channels) { channel ->
+
                     var isFocused by remember { mutableStateOf(false) }
                     val isSelected = selectedChannel == channel
                     val chFocusMod = if (isSelected) Modifier.focusRequester(channelColumnFocus) else Modifier
