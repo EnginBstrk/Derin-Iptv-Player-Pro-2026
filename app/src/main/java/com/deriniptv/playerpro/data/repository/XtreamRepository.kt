@@ -1,27 +1,28 @@
 package com.deriniptv.playerpro.data.repository
 
 import android.util.Base64
-import com.deriniptv.playerpro.data.api.XtreamApi
 import com.deriniptv.playerpro.ui.livetv.ChannelItem
+import com.deriniptv.playerpro.ui.vod.EpisodeItem
 import com.deriniptv.playerpro.ui.vod.VodItem
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Dns
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.ResponseBody
+import okhttp3.dnsoverhttps.DnsOverHttps
 import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 import java.io.InputStreamReader
+import java.net.InetAddress
+import java.net.UnknownHostException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-data class CategoryItem(
-    val id: String,
-    val name: String
-)
-
+data class CategoryItem(val id: String, val name: String)
 data class CatchupProgram(
     val id: String,
     val title: String,
@@ -30,45 +31,49 @@ data class CatchupProgram(
     val durationMinutes: Int
 )
 
-data class EpisodeItem(
-    val id: Int,
-    val season: Int,
-    val episodeNum: Int,
-    val title: String,
-    val extension: String
-)
+private fun buildResilientOkHttpClient(): OkHttpClient {
+    val bootstrapClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .build()
 
-class XtreamRepository(baseUrl: String) { 
-    companion object {
-        private val shortEpgCache = LinkedHashMap<Int, Pair<Long, Pair<String, String>>>(128, 0.75f, true)
+    val dohDns = DnsOverHttps.Builder()
+        .client(bootstrapClient)
+        .url("https://cloudflare-dns.com".toHttpUrl())
+        .bootstrapDnsHosts(
+            InetAddress.getByName("1.1.1.1"),
+            InetAddress.getByName("1.0.0.1"),
+            InetAddress.getByName("8.8.8.8"),
+            InetAddress.getByName("8.8.4.4")
+        )
+        .build()
 
-        fun clearEpgCache() {
-            synchronized(shortEpgCache) {
-                shortEpgCache.clear()
+    val fallbackDns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            return try {
+                Dns.SYSTEM.lookup(hostname)
+            } catch (_: UnknownHostException) {
+                dohDns.lookup(hostname)
             }
         }
     }
 
-       private val client = OkHttpClient.Builder()
-        .connectTimeout(25, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .addInterceptor { chain ->
-            val request = chain.request().newBuilder()
-                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
-                .header("Accept", "application/json, text/plain, */*")
-                .header("Connection", "keep-alive")
-                .build()
-            chain.proceed(request)
-        }
+    return bootstrapClient.newBuilder()
+        .dns(fallbackDns)
+        .retryOnConnectionFailure(true)
         .build()
+}
 
-    private val api: XtreamApi = Retrofit.Builder()
-        .baseUrl(if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/")
-        .client(client)
+class XtreamRepository(rawBaseUrl: String) {
+    private val baseUrl = if (rawBaseUrl.trim().endsWith("/")) rawBaseUrl.trim() else "${rawBaseUrl.trim()}/"
+    private val sharedClient = buildResilientOkHttpClient()
+
+    private val api: XtreamApiService = Retrofit.Builder()
+        .baseUrl(baseUrl)
+        .client(sharedClient)
+        .addConverterFactory(GsonConverterFactory.create())
         .build()
-        .create(XtreamApi::class.java)
+        .create(XtreamApiService::class.java)
 
     private fun JsonReader.nextStringSafe(): String {
         return when (peek()) {
