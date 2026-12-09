@@ -297,76 +297,77 @@ fun FullScreenMediaPlayer(
                 }
             }
 
-                        Column(
+                                  Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(Color(0xDD0A1120))
-                    .padding(horizontal = 24.dp, vertical = 14.dp)
+                    .wrapContentHeight()
+                    .background(Color(0xD90A1120))
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 val effectiveDuration = if (duration > 0L) duration else catchupDurationMs
                 if (effectiveDuration > 0L || isCatchup) {
                     val safeDuration = if (effectiveDuration > 0L) effectiveDuration else (currentPos + 60_000L).coerceAtLeast(1L)
+                    val progress = (currentPos.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(28.dp),
+                            .height(18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(formatMillis(currentPos), color = Color.White, fontSize = 11.sp)
-                        Slider(
-                            value = (currentPos.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f),
-                            onValueChange = { frac ->
-                                if (effectiveDuration > 0L) {
-                                    exoPlayer.seekTo((frac * effectiveDuration).toLong())
-                                }
-                            },
+                        Text(formatMillis(currentPos), color = Color.White, fontSize = 10.sp)
+                        Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(20.dp)
-                                .padding(horizontal = 10.dp),
-                            colors = SliderDefaults.colors(
-                                thumbColor = Color(0xFF00D2FF),
-                                activeTrackColor = Color(0xFF00D2FF),
-                                inactiveTrackColor = Color(0xFF334155)
+                                .height(14.dp)
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp),
+                                color = Color(0xFF00D2FF),
+                                trackColor = Color(0xFF334155)
                             )
-                        )
-                        Text(if (effectiveDuration > 0L) formatMillis(effectiveDuration) else "--:--", color = Color.White, fontSize = 11.sp)
+                        }
+                        Text(if (effectiveDuration > 0L) formatMillis(effectiveDuration) else "--:--", color = Color.White, fontSize = 10.sp)
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
 
-                                Row(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (isLiveTv) {
-                        OsdButton("▲ Kanal+", onClick = onChannelUp)
-                        OsdButton("▼ Kanal-", onClick = onChannelDown)
+                        OsdButton("▲ K+", onClick = onChannelUp)
+                        OsdButton("▼ K-", onClick = onChannelDown)
                     }
                     if (hasCatchupSupport) {
-                        OsdButton("⏮ Önceki Yayın", onClick = onPreviousProgram)
+                        OsdButton("⏮ Önceki", onClick = onPreviousProgram)
                     }
                     if (!isLiveTv) {
-                        OsdButton("⏪ -10sn", onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000).coerceAtLeast(0L)) })
+                        OsdButton("⏪ -10s", onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000).coerceAtLeast(0L)) })
                     }
 
                     OsdButton(
-                        text = if (isPlaying) "⏸ Duraklat" else "▶ Oynat",
+                        text = if (isPlaying) "⏸" else "▶",
                         modifier = Modifier.focusRequester(playPauseFocus),
                         onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
                     )
 
                     if (!isLiveTv) {
-                        OsdButton("⏩ +10sn", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
+                        OsdButton("⏩ +10s", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
                     }
                     if (isCatchup) {
-                        OsdButton("⏭ Sonraki Yayın", onClick = onNextProgram)
-                        OsdButton("🔴 Canlı Yayın", onClick = onReturnToLive)
+                        OsdButton("⏭ Sonraki", onClick = onNextProgram)
+                        OsdButton("🔴 Canlı", onClick = onReturnToLive)
                     }
                     if (hasCatchupSupport) {
-                        OsdButton("📅 Yayın Akışı", onClick = onOpenCatchupGuide)
+                        OsdButton("📅 Akış", onClick = onOpenCatchupGuide)
                     }
                     OsdButton("⚙ Kalite", onClick = { activeDialog = "QUALITY" })
                     OsdButton("🔊 Ses", onClick = { activeDialog = "AUDIO" })
@@ -400,13 +401,14 @@ private fun OsdButton(
             .onFocusChanged { isFocused = it.isFocused }
             .focusable()
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
     ) {
         Text(
             text = text,
             color = if (isFocused) Color.Black else Color.White,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
         )
     }
 }
