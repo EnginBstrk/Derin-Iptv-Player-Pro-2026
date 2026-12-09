@@ -568,7 +568,7 @@ private fun PortraitLiveTvBody(
     showChannelNumbers: Boolean,
     onToggleFullscreen: () -> Unit
 ) {
-        Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+           Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -585,23 +585,6 @@ private fun PortraitLiveTvBody(
         }
         Spacer(modifier = Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            value = searchQuery,
-            onValueChange = onSearchChange,
-            placeholder = { Text("Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-            shape = RoundedCornerShape(10.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = AquaAccent,
-                unfocusedBorderColor = Color(0xFF2B3F66),
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedContainerColor = CardDarkBlue,
-                unfocusedContainerColor = CardDarkBlue
-            )
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LeftNavigationSidebar(
                 activeTab = activeNavTab,
                 navColumnFocus = navColumnFocus,
@@ -616,6 +599,7 @@ private fun PortraitLiveTvBody(
                         .background(SidebarDarkBlue, RoundedCornerShape(10.dp))
                         .padding(4.dp)
                 ) {
+
                     items(categories) { cat ->
                         val isSelected = selectedCategoryId == cat.id
                         val catFocusMod = if (isSelected) Modifier.focusRequester(categoryColumnFocus) else Modifier
