@@ -269,7 +269,7 @@ fun FullScreenMediaPlayer(
             modifier = Modifier.fillMaxSize()
         )
 
-        if (showControls) {
+              if (showControls) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -286,42 +286,44 @@ fun FullScreenMediaPlayer(
                 }
             }
 
-                                 Column(
-              modifier = Modifier
-                  .align(Alignment.BottomCenter)
-                  .fillMaxWidth()
-                  .background(Color(0xDD0A1120))
-                  .padding(horizontal = 24.dp, vertical = 16.dp)
-          ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(Color(0xDD0A1120))
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
             ) {
-                if (!isLiveTv && duration > 0L) {
+                if (duration > 0L || isCatchup) {
+                    val safeDuration = if (duration > 0L) duration else (currentPos + 60_000L).coerceAtLeast(1L)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(formatMillis(currentPos), color = Color.White, fontSize = 11.sp)
                         Slider(
-                            value = (currentPos.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
-                            onValueChange = { frac -> exoPlayer.seekTo((frac * duration).toLong()) },
+                            value = (currentPos.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f),
+                            onValueChange = { frac ->
+                                if (duration > 0L) exoPlayer.seekTo((frac * duration).toLong())
+                            },
                             modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
                             colors = SliderDefaults.colors(
                                 thumbColor = Color(0xFF00D2FF),
                                 activeTrackColor = Color(0xFF00D2FF)
                             )
                         )
-                        Text(formatMillis(duration), color = Color.White, fontSize = 11.sp)
+                        Text(if (duration > 0L) formatMillis(duration) else "--:--", color = Color.White, fontSize = 11.sp)
                     }
                 }
 
-                              Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                  verticalAlignment = Alignment.CenterVertically
-              ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     if (isLiveTv) {
                         OsdButton("▲ Kanal+", onClick = onChannelUp)
                         OsdButton("▼ Kanal-", onClick = onChannelDown)
                     } else {
                         OsdButton("⏪ -10sn", onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000).coerceAtLeast(0L)) })
                     }
-                                       OsdButton(
+                    OsdButton(
                         text = if (isPlaying) "⏸ Duraklat" else "▶ Oynat",
                         modifier = Modifier.focusRequester(playPauseFocus),
                         onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
