@@ -169,6 +169,7 @@ fun FullScreenMediaPlayer(
     title: String,
     subtitle: String = "",
     isLiveTv: Boolean = false,
+    isCatchup: Boolean = false,
     aspectRatioMode: String = "Doldur (kırp)",
     onChannelUp: () -> Unit = {},
     onChannelDown: () -> Unit = {},
@@ -187,21 +188,22 @@ fun FullScreenMediaPlayer(
     var duration by remember { mutableLongStateOf(0L) }
     val playPauseFocus = remember { FocusRequester() }
 
-    LaunchedEffect(exoPlayer) {
-        while (true) {
-            isPlaying = exoPlayer.isPlaying
-            currentPos = exoPlayer.currentPosition.coerceAtLeast(0L)
-            duration = exoPlayer.duration.coerceAtLeast(0L)
-            delay(500)
+            LaunchedEffect(showControls, exoPlayer) {
+            while (true) {
+                isPlaying = exoPlayer.isPlaying
+                currentPos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                val rawDur = exoPlayer.duration
+                duration = if (rawDur > 0L) rawDur else 0L
+                delay(500)
+            }
         }
-    }
 
-        LaunchedEffect(showControls, activeDialog) {
-        if (showControls && activeDialog == null) {
-            delay(3000L)
-            showControls = false
+        LaunchedEffect(showControls) {
+            if (showControls) {
+                delay(80)
+                try { playPauseFocus.requestFocus() } catch (_: Exception) {}
+            }
         }
-    }
 
     Box(
         modifier = Modifier
@@ -284,12 +286,13 @@ fun FullScreenMediaPlayer(
                 }
             }
 
-                        Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(Color(0xB80A1120))
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                                 Column(
+              modifier = Modifier
+                  .align(Alignment.BottomCenter)
+                  .fillMaxWidth()
+                  .background(Color(0xDD0A1120))
+                  .padding(horizontal = 24.dp, vertical = 16.dp)
+          ) {
             ) {
                 if (!isLiveTv && duration > 0L) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -307,11 +310,11 @@ fun FullScreenMediaPlayer(
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                              Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                  verticalAlignment = Alignment.CenterVertically
+              ) {
                     if (isLiveTv) {
                         OsdButton("▲ Kanal+", onClick = onChannelUp)
                         OsdButton("▼ Kanal-", onClick = onChannelDown)
