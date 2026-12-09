@@ -289,25 +289,43 @@ fun LiveTvScreen(
         exoPlayer.playWhenReady = true
     }
 
-    fun playPreviousCatchupProgram() {
+        fun playPreviousCatchupProgram() {
         val ch = selectedChannel ?: return
         if (!ch.hasCatchup || serverUrl.isBlank() || ch.streamId <= 0) return
         scope.launch {
+            var cleanUrl = serverUrl.trim()
+            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+            if (!cleanUrl.endsWith("/")) cleanUrl = "$cleanUrl/"
+
             val list = if (catchupPrograms.isNotEmpty()) {
                 catchupPrograms
             } else {
-                var cleanUrl = serverUrl.trim()
-                if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
-                if (!cleanUrl.endsWith("/")) cleanUrl = "$cleanUrl/"
                 val loaded = XtreamRepository(cleanUrl)
                     .fetchCatchupPrograms(username.trim(), password.trim(), ch.streamId)
                     .getOrDefault(emptyList())
                 catchupPrograms = loaded
                 loaded
             }
-            if (list.isEmpty()) return@launch
-            val nextIdx = if (activeCatchupIndex == -1) 0 else (activeCatchupIndex + 1).coerceAtMost(list.lastIndex)
-            playCatchupAtIndex(nextIdx, list)
+
+            if (list.isNotEmpty()) {
+                val nextIdx = if (activeCatchupIndex == -1) 0 else (activeCatchupIndex + 1).coerceAtMost(list.lastIndex)
+                playCatchupAtIndex(nextIdx, list)
+            } else {
+                // EPG listesi boşsa otomatik 60 dakikalık bloklar halinde geri sar
+                val stepBack = if (activeCatchupIndex == -1) 1 else (activeCatchupIndex + 1).coerceAtMost(168)
+                activeCatchupIndex = stepBack
+                val targetMillis = System.currentTimeMillis() - (stepBack * 60 * 60_000L)
+                val timeshiftFormat = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US)
+                val displayFormat = java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault())
+                val startParam = timeshiftFormat.format(java.util.Date(targetMillis))
+                val baseUrl = cleanUrl.trimEnd('/')
+                val timeshiftUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/60/$startParam/${ch.streamId}.ts"
+                activeCatchupTitle = "⏪ ÖNCEKİ YAYIN (${displayFormat.format(java.util.Date(targetMillis))})"
+                activeCatchupDurationMs = 60 * 60_000L
+                exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
+                exoPlayer.prepare()
+                exoPlayer.playWhenReady = true
+            }
         }
     }
 
