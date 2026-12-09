@@ -386,7 +386,7 @@ fun FullScreenMediaPlayer(
                     }
                     OsdButton("⚙ Kalite", onClick = { activeDialog = "QUALITY" })
                     OsdButton("🔊 Ses", onClick = { activeDialog = "AUDIO" })
-                    OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
+                                       OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
                 }
             }
         }
