@@ -304,13 +304,13 @@ fun LiveTvScreen(
         seekLiveTimeshift(-liveTimeshiftOffsetMin)
     }
 
-    fun openCatchupForSelectedChannel() {
+        fun openCatchupForSelectedChannel() {
         val ch = selectedChannel ?: return
         showCatchupPanel = true
         isLoadingCatchup = true
         catchupPrograms = emptyList()
         scope.launch {
-            val res = repo.fetchCatchupPrograms(username, password, ch.streamId)
+            val res = repository.fetchCatchupPrograms(username, password, ch.streamId)
             catchupPrograms = res.getOrDefault(emptyList())
             isLoadingCatchup = false
         }
@@ -753,9 +753,10 @@ private fun LandscapeLiveTvBody(
     nextProgramText: String,
     showBadge: Boolean,
     showChannelNumbers: Boolean,
+    onOpenCatchup: () -> Unit = {},
     onToggleFullscreen: () -> Unit
 ) {
-        Row(modifier = Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier = Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         LeftNavigationSidebar(
             activeTab = activeNavTab,
             navColumnFocus = navColumnFocus,
@@ -771,7 +772,7 @@ private fun LandscapeLiveTvBody(
                     .background(SidebarDarkBlue, RoundedCornerShape(12.dp))
                     .padding(6.dp)
             ) {
-                               items(categories) { cat ->
+                items(categories) { cat ->
                     var isFocused by remember { mutableStateOf(false) }
                     val isSelected = selectedCategoryId == cat.id
                     val catFocusMod = if (isSelected) Modifier.focusRequester(categoryColumnFocus) else Modifier
