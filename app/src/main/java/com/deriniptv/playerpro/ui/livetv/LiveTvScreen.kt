@@ -310,12 +310,13 @@ fun LiveTvScreen(
             }
     ) {
         when {
-                       isFullscreen -> {
+                                  isFullscreen -> {
                 FullScreenMediaPlayer(
                     exoPlayer = exoPlayer,
                     title = selectedChannel?.name ?: "Canlı Yayın",
                     subtitle = activeCatchupTitle ?: liveNowProgram,
-                    isLiveTv = true,
+                    isLiveTv = activeCatchupTitle == null,
+                    isCatchup = activeCatchupTitle != null,
                     aspectRatioMode = aspectRatioMode,
                     onChannelUp = { switchChannel(-1) },
                     onChannelDown = { switchChannel(1) },
@@ -567,7 +568,7 @@ private fun PortraitLiveTvBody(
     showChannelNumbers: Boolean,
     onToggleFullscreen: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -582,8 +583,8 @@ private fun PortraitLiveTvBody(
                 modifier = Modifier.fillMaxSize()
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             value = searchQuery,
             onValueChange = onSearchChange,
             placeholder = { Text("Kanal ara...", color = TextSecondary, fontSize = 13.sp) },
@@ -934,11 +935,19 @@ private fun CatchupOverlayDialog(
     onPlay: (CatchupProgram) -> Unit,
     onClose: () -> Unit
 ) {
+    val firstItemFocus = remember { FocusRequester() }
+
+    LaunchedEffect(isLoading, programs) {
+        if (!isLoading && programs.isNotEmpty()) {
+            delay(100)
+            try { firstItemFocus.requestFocus() } catch (_: Exception) {}
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xD9000000))
-            .clickable { onClose() },
+            .background(Color(0xD9000000)),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -947,7 +956,6 @@ private fun CatchupOverlayDialog(
                 .fillMaxHeight(0.82f)
                 .background(CardDarkBlue, RoundedCornerShape(16.dp))
                 .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
-                .clickable(enabled = false) {}
                 .padding(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -958,13 +966,17 @@ private fun CatchupOverlayDialog(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
+                var closeFocused by remember { mutableStateOf(false) }
                 Box(
                     modifier = Modifier
-                        .background(SidebarDarkBlue, RoundedCornerShape(6.dp))
+                        .background(if (closeFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(6.dp))
+                        .border(1.dp, if (closeFocused) Color.White else Color.Transparent, RoundedCornerShape(6.dp))
+                        .onFocusChanged { closeFocused = it.isFocused }
+                        .focusable()
                         .clickable { onClose() }
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
-                    Text("✕ Kapat", color = Color.White, fontSize = 13.sp)
+                    Text("✕ Kapat", color = if (closeFocused) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -981,13 +993,15 @@ private fun CatchupOverlayDialog(
                 }
                 else -> {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(programs) { prog ->
+                        items(programs.size) { index ->
+                            val prog = programs[index]
                             var isFocused by remember { mutableStateOf(false) }
+                            val focusMod = if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier
                             Row(
-                                modifier = Modifier
+                                modifier = focusMod
                                     .fillMaxWidth()
                                     .background(if (isFocused) Color(0xFF1E3A8A) else SidebarDarkBlue, RoundedCornerShape(8.dp))
-                                    .border(1.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
+                                    .border(1.5.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
                                     .onFocusChanged { isFocused = it.isFocused }
                                     .focusable()
                                     .clickable { onPlay(prog) }
