@@ -226,7 +226,7 @@ fun FullScreenMediaPlayer(
         }
     }
 
-    // Kontroller açıldığında VOD ve Catchup yayınlarında odağı doğrudan zaman barına (Slider) ver
+       // Kontroller açıldığında VOD ve Catchup yayınlarında odağı doğrudan zaman barına (Slider) ver
     LaunchedEffect(showControls) {
         if (showControls) {
             delay(80)
@@ -244,37 +244,54 @@ fun FullScreenMediaPlayer(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .clickable {
-
-        Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
                         Key.DirectionUp, Key.ChannelUp -> {
-                            if (!showControls && isLiveTv) { onChannelUp(); true } else false
+                            if (!showControls && isLiveTv && !isCatchup) { onChannelUp(); true } else { touchOsd(); false }
                         }
                         Key.DirectionDown, Key.ChannelDown -> {
-                            if (!showControls && isLiveTv) { onChannelDown(); true } else false
+                            if (!showControls && isLiveTv && !isCatchup) { onChannelDown(); true } else { touchOsd(); false }
                         }
                         Key.DirectionLeft -> {
-                            if (!showControls && hasCatchupSupport) {
-                                onPreviousProgram()
-                                showControls = true
+                            if (!showControls && (!isLiveTv || isCatchup)) {
+                                val target = (exoPlayer.currentPosition - 15_000L).coerceAtLeast(0L)
+                                exoPlayer.seekTo(target)
+                                currentPos = target
+                                touchOsd()
                                 true
-                            } else false
+                            } else if (!showControls && hasCatchupSupport) {
+                                onPreviousProgram()
+                                touchOsd()
+                                true
+                            } else {
+                                touchOsd()
+                                false
+                            }
                         }
                         Key.DirectionRight -> {
-                            if (!showControls && isCatchup) {
-                                onNextProgram()
-                                showControls = true
+                            if (!showControls && (!isLiveTv || isCatchup)) {
+                                val maxDur = when {
+                                    duration > 0L -> duration
+                                    catchupDurationMs > 0L -> catchupDurationMs
+                                    else -> 3 * 60 * 60_000L
+                                }
+                                val target = (exoPlayer.currentPosition + 15_000L).coerceIn(0L, maxDur)
+                                exoPlayer.seekTo(target)
+                                currentPos = target
+                                touchOsd()
                                 true
-                            } else false
+                            } else if (!showControls && isCatchup) {
+                                onNextProgram()
+                                touchOsd()
+                                true
+                            } else {
+                                touchOsd()
+                                false
+                            }
                         }
                         Key.DirectionCenter, Key.Enter -> {
-                            if (!showControls) { showControls = true; true } else false
+                            if (!showControls) { touchOsd(); true } else { touchOsd(); false }
                         }
                         Key.Menu -> {
                             onOpenMenu(); true
@@ -293,7 +310,8 @@ fun FullScreenMediaPlayer(
                 }
             }
             .clickable { showControls = !showControls }
-    ) {        AndroidView(
+    ) {
+        AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     player = exoPlayer
@@ -310,7 +328,7 @@ fun FullScreenMediaPlayer(
             modifier = Modifier.fillMaxSize()
         )
 
-              if (showControls) {
+        if (showControls) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -327,51 +345,81 @@ fun FullScreenMediaPlayer(
                 }
             }
 
-                                  Column(
-                               modifier = Modifier
+            Column(
+                modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .wrapContentHeight()
                     .background(Color(0xD90A1120))
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                val effectiveDuration = if (duration > 0L) duration else catchupDurationMs
-                if (effectiveDuration > 0L || isCatchup) {
-                    val safeDuration = if (effectiveDuration > 0L) effectiveDuration else (currentPos + 60_000L).coerceAtLeast(1L)
-                    val progress = (currentPos.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
+                val effectiveDuration = when {
+                    duration > 0L -> duration
+                    catchupDurationMs > 0L -> catchupDurationMs
+                    isCatchup || !isLiveTv -> 3 * 60 * 60_000L // 0 - 3 saat tam aralık (10.800.000 ms)
+                    else -> 0L
+                }
+
+                if (effectiveDuration > 0L || !isLiveTv || isCatchup) {
+                    val totalDurationMs = effectiveDuration.coerceAtLeast(1L)
                     var isBarFocused by remember { mutableStateOf(false) }
+                    var isDragging by remember { mutableStateOf(false) }
+                    var scrubPosMs by remember { mutableLongStateOf(currentPos.coerceIn(0L, totalDurationMs)) }
+                    var lastKeyStepTime by remember { mutableLongStateOf(0L) }
+
+                    val activePosMs = if (isDragging) {
+                        scrubPosMs.coerceIn(0L, totalDurationMs)
+                    } else {
+                        currentPos.coerceIn(0L, totalDurationMs)
+                    }
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(22.dp),
+                            .height(36.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(formatMillis(currentPos), color = Color.White, fontSize = 10.sp)
+                        Text(
+                            text = formatMillis(activePosMs),
+                            color = if (isDragging || isBarFocused) Color(0xFF00D2FF) else Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(18.dp)
-                                .padding(horizontal = 8.dp)
+                                .padding(horizontal = 10.dp)
                                 .border(
                                     width = if (isBarFocused) 1.5.dp else 0.dp,
                                     color = if (isBarFocused) Color(0xFF00D2FF) else Color.Transparent,
-                                    shape = RoundedCornerShape(6.dp)
+                                    shape = RoundedCornerShape(8.dp)
                                 )
+                                .focusRequester(timelineFocus)
                                 .onFocusChanged { isBarFocused = it.isFocused }
                                 .onPreviewKeyEvent { keyEvent ->
                                     if (keyEvent.type == KeyEventType.KeyDown) {
+                                        val now = System.currentTimeMillis()
+                                        // Tek basışta 10 sn, basılı tutuluyorsa 30 sn adımla 0 - 3 saat arasını akıcı tara
+                                        val stepMs = if (now - lastKeyStepTime < 250L) 30_000L else 10_000L
+                                        lastKeyStepTime = now
+
                                         when (keyEvent.key) {
-                                            Key.DirectionRight -> {
-                                                val target = (exoPlayer.currentPosition + 10_000L)
-                                                    .coerceAtMost(safeDuration)
+                                            Key.DirectionRight, Key.MediaFastForward -> {
+                                                val target = (exoPlayer.currentPosition + stepMs)
+                                                    .coerceIn(0L, totalDurationMs)
                                                 exoPlayer.seekTo(target)
+                                                scrubPosMs = target
+                                                currentPos = target
+                                                touchOsd()
                                                 true
                                             }
-                                            Key.DirectionLeft -> {
-                                                val target = (exoPlayer.currentPosition - 10_000L)
-                                                    .coerceAtLeast(0L)
+                                            Key.DirectionLeft, Key.MediaRewind -> {
+                                                val target = (exoPlayer.currentPosition - stepMs)
+                                                    .coerceIn(0L, totalDurationMs)
                                                 exoPlayer.seekTo(target)
+                                                scrubPosMs = target
+                                                currentPos = target
+                                                touchOsd()
                                                 true
                                             }
                                             else -> false
