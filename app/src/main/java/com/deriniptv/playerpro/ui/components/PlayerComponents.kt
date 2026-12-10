@@ -173,6 +173,7 @@ fun FullScreenMediaPlayer(
     exoPlayer: ExoPlayer,
     title: String,
     subtitle: String = "",
+    contentId: String = "", // <-- Film/Bölüm benzersiz ID'si (örn: "movie_123" veya "series_456")
     isLiveTv: Boolean = false,
         hasCatchupSupport: Boolean = false,
     isCatchup: Boolean = false,
@@ -225,13 +226,48 @@ fun FullScreenMediaPlayer(
         touchOsd()
     }
     
-    LaunchedEffect(exoPlayer) {
+       LaunchedEffect(exoPlayer) {
         while (true) {
             isPlaying = exoPlayer.isPlaying
             currentPos = exoPlayer.currentPosition.coerceAtLeast(0L)
             val rawDur = exoPlayer.duration
             duration = if (rawDur > 0L && rawDur != C.TIME_UNSET) rawDur else 0L
             delay(400)
+        }
+    }
+
+    // 1. Film veya dizi açıldığında kayıtlı süre varsa kaldığı yerden başlat
+    LaunchedEffect(contentId, exoPlayer) {
+        if (!isLiveTv && !isCatchup && contentId.isNotBlank()) {
+            val savedPos = PlaybackProgressManager.getSavedPosition(context, contentId)
+            if (savedPos > 5_000L) {
+                delay(350) // Medya hazırlandıktan sonra hedef saniyeye atla
+                exoPlayer.seekTo(savedPos)
+                currentPos = savedPos
+            }
+        }
+    }
+
+    // 2. İzleme sırasında her 5 saniyede bir ilerlemeyi kaydet
+    LaunchedEffect(contentId, isPlaying) {
+        if (!isLiveTv && !isCatchup && contentId.isNotBlank()) {
+            while (isPlaying) {
+                delay(5_000L)
+                val pos = exoPlayer.currentPosition
+                val dur = exoPlayer.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
+                PlaybackProgressManager.saveProgress(context, contentId, pos, dur)
+            }
+        }
+    }
+
+    // 3. Oynatıcı kapatıldığında veya geri tuşuyla çıkıldığında son konumu kaydet
+    DisposableEffect(contentId) {
+        onDispose {
+            if (!isLiveTv && !isCatchup && contentId.isNotBlank()) {
+                val pos = exoPlayer.currentPosition
+                val dur = exoPlayer.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
+                PlaybackProgressManager.saveProgress(context, contentId, pos, dur)
+            }
         }
     }
 
