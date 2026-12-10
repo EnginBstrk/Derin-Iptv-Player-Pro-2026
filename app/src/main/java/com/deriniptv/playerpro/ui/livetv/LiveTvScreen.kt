@@ -288,11 +288,6 @@ fun LiveTvScreen(
         isFullscreen = true
     }
 
-    fun playCatchupProgram(prog: CatchupProgram) {
-        val idx = catchupPrograms.indexOf(prog).let { if (it >= 0) it else 0 }
-        playCatchupAtIndex(idx, catchupPrograms)
-    }
-
         fun returnToLiveStream() {
         val ch = selectedChannel ?: return
         activeCatchupIndex = -1
