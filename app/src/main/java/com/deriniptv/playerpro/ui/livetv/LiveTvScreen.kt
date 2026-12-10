@@ -98,14 +98,15 @@ fun LiveTvScreen(
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     val scope = rememberCoroutineScope()
 
-    // Sütun Odakları: 0 = Sol Navigasyon, 1 = Kategori Grupları, 2 = Kanal Listesi, 3 = Sağ Önizleme
+        // Sütun Odakları: 0 = Sol Navigasyon, 1 = Kategori Grupları, 2 = Kanal Listesi, 3 = Sağ Önizleme
     var focusedColumn by remember { mutableIntStateOf(1) }
+    var pendingFocusColumn by remember { mutableStateOf<Int?>(null) }
     val navColumnFocus = remember { FocusRequester() }
     val categoryColumnFocus = remember { FocusRequester() }
     val channelColumnFocus = remember { FocusRequester() }
     val previewColumnFocus = remember { FocusRequester() }
 
-        fun focusColumn(col: Int) {
+    fun focusColumn(col: Int) {
         val targetCol = when {
             col <= 0 -> 0
             col == 1 && categories.isEmpty() -> 2
@@ -161,7 +162,6 @@ fun LiveTvScreen(
     var liveTimeshiftOffsetMin by remember { mutableIntStateOf(0) }
     var liveNowProgram by remember { mutableStateOf("Canlı Yayın") }
     var liveNextProgram by remember { mutableStateOf("Sonraki Program") }
-    var pendingFocusColumn by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(baseChannels) {
         if (baseChannels.isNotEmpty() && (selectedChannel == null || !baseChannels.contains(selectedChannel))) {
@@ -228,7 +228,6 @@ fun LiveTvScreen(
             }
         }
     }
- }
 
     fun toggleFavorite(channel: ChannelItem?) {
         val ch = channel ?: return
@@ -247,7 +246,7 @@ fun LiveTvScreen(
         selectedChannel = filteredChannels[nextIdx]
     }
 
-            var activeCatchupIndex by remember { mutableIntStateOf(-1) }
+    var activeCatchupIndex by remember { mutableIntStateOf(-1) }
 
     fun loadCatchupForSelected() {
         val ch = selectedChannel ?: return
@@ -341,12 +340,11 @@ fun LiveTvScreen(
                 activeCatchupDurationMs = 60 * 60_000L
                 exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
                 exoPlayer.prepare()
-                exoPlayer.playWhenReady = true
+                             exoPlayer.playWhenReady = true
             }
         }
-    }
 
-        fun playNextCatchupProgram() {
+    fun playNextCatchupProgram() {
         if (catchupPrograms.isEmpty() || activeCatchupIndex <= 0) {
             returnToLiveStream()
         } else {
