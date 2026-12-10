@@ -493,6 +493,12 @@ fun FullScreenMediaPlayer(
                             if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
                             touchOsd()
                         }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) { // <--- Sadece bu ") {" kapanış-açılış satırını ekleyin
+                    if (isLiveTv && !isCatchup) {
 
                     if (!isLiveTv) {
                         OsdButton("⏩ +10s", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
