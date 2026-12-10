@@ -3,7 +3,6 @@ package com.deriniptv.playerpro.ui.components
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.OptIn
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +23,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -194,27 +194,57 @@ fun FullScreenMediaPlayer(
 
     var showControls by remember { mutableStateOf(true) }
     var activeDialog by remember { mutableStateOf<String?>(null) } // "QUALITY", "AUDIO", "SUBTITLE"
+    var lastInteraction by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var isPlaying by remember { mutableStateOf(exoPlayer.isPlaying) }
     var currentPos by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
+
+    val timelineFocus = remember { FocusRequester() }
     val playPauseFocus = remember { FocusRequester() }
 
-            LaunchedEffect(showControls, exoPlayer) {
-            while (true) {
-                isPlaying = exoPlayer.isPlaying
-                currentPos = exoPlayer.currentPosition.coerceAtLeast(0L)
-                val rawDur = exoPlayer.duration
-                duration = if (rawDur > 0L) rawDur else 0L
-                delay(500)
-            }
-        }
+    fun touchOsd() {
+        showControls = true
+        lastInteraction = System.currentTimeMillis()
+    }
 
-        LaunchedEffect(showControls) {
-            if (showControls) {
-                delay(80)
-                try { playPauseFocus.requestFocus() } catch (_: Exception) {}
+    LaunchedEffect(exoPlayer) {
+        while (true) {
+            isPlaying = exoPlayer.isPlaying
+            currentPos = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val rawDur = exoPlayer.duration
+            duration = if (rawDur > 0L && rawDur != C.TIME_UNSET) rawDur else 0L
+            delay(400)
+        }
+    }
+
+    LaunchedEffect(showControls, lastInteraction, activeDialog) {
+        if (showControls && activeDialog == null) {
+            delay(5500)
+            if (System.currentTimeMillis() - lastInteraction >= 5400) {
+                showControls = false
             }
         }
+    }
+
+    // Kontroller açıldığında VOD ve Catchup yayınlarında odağı doğrudan zaman barına (Slider) ver
+    LaunchedEffect(showControls) {
+        if (showControls) {
+            delay(80)
+            try {
+                if (!isLiveTv || isCatchup) {
+                    timelineFocus.requestFocus()
+                } else {
+                    playPauseFocus.requestFocus()
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .clickable {
 
         Box(
         modifier = Modifier
