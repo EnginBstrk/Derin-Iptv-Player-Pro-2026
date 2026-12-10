@@ -424,7 +424,7 @@ fun FullScreenMediaPlayer(
                         )
                     }
 
-                    if (isCatchup) {
+                                       if (isCatchup) {
                         Spacer(modifier = Modifier.width(16.dp))
                         TextButton(onClick = onReturnToLive) {
                             Text("● CANLIYA DÖN", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
@@ -434,7 +434,7 @@ fun FullScreenMediaPlayer(
             }
         }
     }
-}
+} // <--- Eksik olan bu kapanış parantezini ekleyin
 
 @Composable
 private fun PlayerActionButton(
