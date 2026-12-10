@@ -803,7 +803,132 @@ private fun PortraitLiveTvBody(
                 }
             }
         }
+   Column(
+            modifier = Modifier
+                .weight(0.44f)
+                .fillMaxHeight()
+                .background(SidebarDarkBlue, RoundedCornerShape(12.dp))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            var previewFocused by remember { mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .focusRequester(previewColumnFocus)
+                    .fillMaxWidth()
+                    .weight(0.62f)
+                    .background(Color.Black, RoundedCornerShape(10.dp))
+                    .border(if (previewFocused) 2.dp else 1.5.dp, AquaAccent, RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(10.dp))
+                    .onFocusChanged {
+                        previewFocused = it.isFocused
+                        if (it.isFocused) onColumnFocused(3)
+                    }
+                    .focusable()
+                    .clickable { onToggleFullscreen() }
+            ) {
+                AndroidView(
+                    factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.38f)
+                    .background(CardDarkBlue, RoundedCornerShape(10.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        text = selectedChannel?.name ?: "Kanal Seçilmedi",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Şu An: $nowProgramText",
+                        color = AquaAccent,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Sonraki: $nextProgramText",
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    var favFocused by remember { mutableStateOf(false) }
+                    Box(
+                        modifier = Modifier
+                            .background(if (favFocused) AquaAccent.copy(alpha = 0.3f) else SidebarDarkBlue, RoundedCornerShape(8.dp))
+                            .border(1.dp, if (favFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
+                            .onFocusChanged { favFocused = it.isFocused }
+                            .focusable()
+                            .clickable { onToggleFavorite() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = if (isFavorite) "★ Favorilerde" else "☆ Favori Ekle",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun CatchupOverlayDialog(
+    channelName: String,
+    isPortrait: Boolean,
+    isLoading: Boolean,
+    programs: List<CatchupProgram>,
+    onPlay: (CatchupProgram) -> Unit,
+    onClose: () -> Unit
+) {
+    val firstItemFocus = remember { FocusRequester() }
+
+    LaunchedEffect(isLoading, programs) {
+        if (!isLoading && programs.isNotEmpty()) {
+            delay(100)
+            try { firstItemFocus.requestFocus() } catch (_: Exception) {}
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xD9000000)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(if (isPortrait) 0.92f else 0.58f)
+                .fillMaxHeight(0.82f)
+                .background(CardDarkBlue, RoundedCornerShape(16.dp))
+                .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
+                .padding(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "⏪ $channelName - Geçmiş Yayınlar",
+                    color = AquaAccent,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold, 
 }
 
 @Composable
@@ -881,4 +1006,3 @@ private fun LandscapeLiveTvBody(
         }
     }
 }
-
