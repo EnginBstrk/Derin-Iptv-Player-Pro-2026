@@ -10,6 +10,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -292,7 +293,7 @@ fun LiveTvScreen(
         playCatchupAtIndex(idx, catchupPrograms)
     }
 
-    fun returnToLiveStream() {
+        fun returnToLiveStream() {
         val ch = selectedChannel ?: return
         activeCatchupIndex = -1
         activeCatchupTitle = null
@@ -305,7 +306,7 @@ fun LiveTvScreen(
         exoPlayer.playWhenReady = true
     }
 
-        fun playPreviousCatchupProgram() {
+    fun playPreviousCatchupProgram() {
         val ch = selectedChannel ?: return
         if (!ch.hasCatchup || serverUrl.isBlank() || ch.streamId <= 0) return
         scope.launch {
@@ -340,9 +341,10 @@ fun LiveTvScreen(
                 activeCatchupDurationMs = 60 * 60_000L
                 exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
                 exoPlayer.prepare()
-                             exoPlayer.playWhenReady = true
+                exoPlayer.playWhenReady = true
             }
         }
+    }
 
     fun playNextCatchupProgram() {
         if (catchupPrograms.isEmpty() || activeCatchupIndex <= 0) {
