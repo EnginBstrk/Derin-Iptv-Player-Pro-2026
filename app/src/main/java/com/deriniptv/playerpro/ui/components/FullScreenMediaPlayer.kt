@@ -219,7 +219,7 @@ fun FullScreenMediaPlayer(
             modifier = Modifier.fillMaxSize()
         )
 
-        if (showControls) {
+                if (showControls) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -248,14 +248,6 @@ fun FullScreenMediaPlayer(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (subtitle.isNotBlank()) {
-                        Text(
-                            text = subtitle,
-                            color = aquaAccent,
-                            fontSize = 14.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     if (subtitle.isNotBlank()) {
                         Text(
                             text = subtitle,
@@ -307,6 +299,7 @@ fun FullScreenMediaPlayer(
                                 )
                                 .padding(horizontal = 6.dp)
                         ) {
+
                             Slider(
                                 value = currentPosMs.toFloat().coerceIn(0f, durationMs.coerceAtLeast(1L).toFloat()),
                                 onValueChange = { newPos ->
