@@ -174,9 +174,10 @@ fun FullScreenMediaPlayer(
     title: String,
     subtitle: String = "",
     isLiveTv: Boolean = false,
-    hasCatchupSupport: Boolean = false,
+        hasCatchupSupport: Boolean = false,
     isCatchup: Boolean = false,
     catchupDurationMs: Long = 0L,
+    onSeekCatchup: ((Long) -> Unit)? = null, // <-- 182. satır civarına ekleyin
     aspectRatioMode: String = "Doldur (kırp)",
     onChannelUp: () -> Unit = {},
     onChannelDown: () -> Unit = {},
@@ -207,6 +208,23 @@ fun FullScreenMediaPlayer(
         lastInteraction = System.currentTimeMillis()
     }
 
+    fun performSeek(targetMs: Long, maxDur: Long) {
+        val clamped = targetMs.coerceIn(0L, maxDur)
+        currentPos = clamped
+        if (isCatchup && onSeekCatchup != null) {
+            onSeekCatchup(clamped)
+        } else {
+            exoPlayer.seekTo(clamped)
+            if (exoPlayer.playbackState == androidx.media3.common.Player.STATE_IDLE ||
+                exoPlayer.playbackState == androidx.media3.common.Player.STATE_ENDED
+            ) {
+                exoPlayer.prepare()
+            }
+            exoPlayer.playWhenReady = true
+        }
+        touchOsd()
+    }
+    
     LaunchedEffect(exoPlayer) {
         while (true) {
             isPlaying = exoPlayer.isPlaying
@@ -403,23 +421,19 @@ fun FullScreenMediaPlayer(
                                         val stepMs = if (now - lastKeyStepTime < 250L) 30_000L else 10_000L
                                         lastKeyStepTime = now
 
-                                        when (keyEvent.key) {
+                                                                                when (keyEvent.key) {
                                             Key.DirectionRight, Key.MediaFastForward -> {
                                                 val target = (exoPlayer.currentPosition + stepMs)
                                                     .coerceIn(0L, totalDurationMs)
-                                                exoPlayer.seekTo(target)
                                                 scrubPosMs = target
-                                                currentPos = target
-                                                touchOsd()
+                                                performSeek(target, totalDurationMs)
                                                 true
                                             }
                                             Key.DirectionLeft, Key.MediaRewind -> {
                                                 val target = (exoPlayer.currentPosition - stepMs)
                                                     .coerceIn(0L, totalDurationMs)
-                                                exoPlayer.seekTo(target)
                                                 scrubPosMs = target
-                                                currentPos = target
-                                                touchOsd()
+                                                performSeek(target, totalDurationMs)
                                                 true
                                             }
                                             else -> false
@@ -439,12 +453,10 @@ fun FullScreenMediaPlayer(
                                     scrubPosMs = newVal.toLong().coerceIn(0L, totalDurationMs)
                                     touchOsd()
                                 },
-                                onValueChangeFinished = {
+                                                                onValueChangeFinished = {
                                     val finalTarget = scrubPosMs.coerceIn(0L, totalDurationMs)
-                                    exoPlayer.seekTo(finalTarget)
-                                    currentPos = finalTarget
                                     isDragging = false
-                                    touchOsd()
+                                    performSeek(finalTarget, totalDurationMs)
                                 },
                                 valueRange = 0f..totalDurationMs.toFloat(),
                                 colors = SliderDefaults.colors(
