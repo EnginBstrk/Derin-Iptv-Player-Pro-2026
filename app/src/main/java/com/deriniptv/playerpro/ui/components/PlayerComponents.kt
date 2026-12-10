@@ -486,35 +486,47 @@ fun FullScreenMediaPlayer(
                         })
                     }
 
-                    OsdButton(
+                                       OsdButton(
                         text = if (isPlaying) "⏸" else "▶",
                         modifier = Modifier.focusRequester(playPauseFocus),
                         onClick = {
                             if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
                             touchOsd()
                         }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
-                ) { 
-                    if (isLiveTv && !isCatchup) {
+                    )
 
-                    if (!isLiveTv) {
-                        OsdButton("⏩ +10s", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
+                    if (!isLiveTv || isCatchup) {
+                        OsdButton("⏩ +10s", onClick = {
+                            val maxDur = if (duration > 0L) duration else (if (catchupDurationMs > 0L) catchupDurationMs else 3 * 60 * 60_000L)
+                            val target = (exoPlayer.currentPosition + 10_000L).coerceIn(0L, maxDur)
+                            exoPlayer.seekTo(target)
+                            currentPos = target
+                            touchOsd()
+                        })
                     }
                     if (isCatchup) {
-                        OsdButton("⏭ Sonraki", onClick = onNextProgram)
-                        OsdButton("🔴 Canlı", onClick = onReturnToLive)
+                        OsdButton("⏭ Sonraki", onClick = { onNextProgram(); touchOsd() })
+                        OsdButton("🔴 Canlı", isAccent = true, onClick = { onReturnToLive(); touchOsd() })
                     }
                     if (hasCatchupSupport) {
-                        OsdButton("📅 Akış", onClick = onOpenCatchupGuide)
+                        OsdButton("📅 Akış", onClick = { onOpenCatchupGuide(); touchOsd() })
                     }
                     OsdButton("⚙ Kalite", onClick = { activeDialog = "QUALITY" })
                     OsdButton("🔊 Ses", onClick = { activeDialog = "AUDIO" })
                     OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
                 }
             }
+        }
+
+        if (activeDialog != null) {
+            TrackSelectionDialog(
+                exoPlayer = exoPlayer,
+                mode = activeDialog!!,
+                onDismiss = {
+                    activeDialog = null
+                    touchOsd()
+                }
+            )
         }
     }
 }
