@@ -708,7 +708,7 @@ private fun PortraitLiveTvBody(
                 val hasSelectedCategory = remember(categories, selectedCategoryId) {
                     categories.any { it.id == selectedCategoryId }
                 }
-                LazyColumn(
+                 LazyColumn(
                     modifier = Modifier
                         .weight(0.35f)
                         .fillMaxHeight()
@@ -772,7 +772,7 @@ private fun PortraitLiveTvBody(
                                     else -> CardDarkBlue
                                 },
                                 RoundedCornerShape(8.dp)
-                            )
+                           )
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
                             .onFocusChanged {
                                 isFocused = it.isFocused
@@ -803,93 +803,91 @@ private fun PortraitLiveTvBody(
                 }
             }
         }
-   Column(
-            modifier = Modifier
-                .weight(0.44f)
-                .fillMaxHeight()
-                .background(SidebarDarkBlue, RoundedCornerShape(12.dp))
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            var previewFocused by remember { mutableStateOf(false) }
-            Box(
-                modifier = Modifier
-                    .focusRequester(previewColumnFocus)
-                    .fillMaxWidth()
-                    .weight(0.62f)
-                    .background(Color.Black, RoundedCornerShape(10.dp))
-                    .border(if (previewFocused) 2.dp else 1.5.dp, AquaAccent, RoundedCornerShape(10.dp))
-                    .clip(RoundedCornerShape(10.dp))
-                    .onFocusChanged {
-                        previewFocused = it.isFocused
-                        if (it.isFocused) onColumnFocused(3)
-                    }
-                    .focusable()
-                    .clickable { onToggleFullscreen() }
-            ) {
-                AndroidView(
-                    factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } },
-                    modifier = Modifier.fillMaxSize()
-                )
+    }
+}
+   @Composable
+private fun LandscapeLiveTvBody(
+    exoPlayer: ExoPlayer,
+    activeNavTab: String,
+    onSelectNavTab: (String) -> Unit,
+    navColumnFocus: FocusRequester,
+    categoryColumnFocus: FocusRequester,
+    channelColumnFocus: FocusRequester,
+    previewColumnFocus: FocusRequester,
+    onColumnFocused: (Int) -> Unit,
+    categories: List<CategoryItem>,
+    selectedCategoryId: String,
+    onSelectCategory: (String) -> Unit,
+    channels: List<ChannelItem>,
+    selectedChannel: ChannelItem?,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onSelectChannel: (ChannelItem) -> Unit,
+    searchQuery: String,
+    onSearchChange: (String) -> Unit,
+    nowProgramText: String,
+    nextProgramText: String,
+    showBadge: Boolean,
+    showChannelNumbers: Boolean,
+    onOpenCatchup: () -> Unit = {},
+    onToggleFullscreen: () -> Unit
+) {
+    Row(modifier = Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LeftNavigationSidebar(
+            activeTab = activeNavTab,
+            navColumnFocus = navColumnFocus,
+            onFocused = { onColumnFocused(0) },
+            onSelectTab = onSelectNavTab
+        )
+
+        if (categories.isNotEmpty()) {
+            val hasSelectedCategory = remember(categories, selectedCategoryId) {
+                categories.any { it.id == selectedCategoryId }
             }
-
-            Column(
+            LazyColumn(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(0.38f)
-                    .background(CardDarkBlue, RoundedCornerShape(10.dp))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .weight(0.20f)
+                    .fillMaxHeight()
+                    .background(SidebarDarkBlue, RoundedCornerShape(12.dp))
+                    .padding(6.dp)
             ) {
-                Column {
-                    Text(
-                        text = selectedChannel?.name ?: "Kanal Seçilmedi",
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Şu An: $nowProgramText",
-                        color = AquaAccent,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Sonraki: $nextProgramText",
-                        color = TextSecondary,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    var favFocused by remember { mutableStateOf(false) }
+                itemsIndexed(categories, key = { _, cat -> cat.id }) { index, cat ->
+                    var isFocused by remember { mutableStateOf(false) }
+                    val isSelected = selectedCategoryId == cat.id
+                    val shouldAttachFocus = isSelected || (!hasSelectedCategory && index == 0)
+                    val catFocusMod = if (shouldAttachFocus) Modifier.focusRequester(categoryColumnFocus) else Modifier
                     Box(
-                        modifier = Modifier
-                            .background(if (favFocused) AquaAccent.copy(alpha = 0.3f) else SidebarDarkBlue, RoundedCornerShape(8.dp))
-                            .border(1.dp, if (favFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
-                            .onFocusChanged { favFocused = it.isFocused }
+                        modifier = catFocusMod
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp)
+                            .background(
+                                when {
+                                    isFocused -> AquaAccent.copy(alpha = 0.25f)
+                                    isSelected -> Color(0xFF1E3A8A)
+                                    else -> Color.Transparent
+                                },
+                                RoundedCornerShape(8.dp)
+                            )
+                            .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
+                            .onFocusChanged {
+                                isFocused = it.isFocused
+                                if (it.isFocused) onColumnFocused(1)
+                            }
                             .focusable()
-                            .clickable { onToggleFavorite() }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .clickable { onSelectCategory(cat.id) }
+                            .padding(horizontal = 10.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            text = if (isFavorite) "★ Favorilerde" else "☆ Favori Ekle",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            text = cat.name,
+                            color = if (isSelected || isFocused) Color.White else TextSecondary,
+                            fontSize = 13.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
         }
-    }
-}
 
 @Composable
 private fun CatchupOverlayDialog(
