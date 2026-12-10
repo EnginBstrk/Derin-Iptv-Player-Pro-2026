@@ -529,13 +529,16 @@ fun LiveTvScreen(
                 )
             }
         }
-        if (showCatchupPanel) {
+                if (showCatchupPanel) {
             CatchupOverlayDialog(
                 channelName = selectedChannel?.name ?: "",
                 isPortrait = isPortrait,
                 isLoading = isLoadingCatchup,
                 programs = catchupPrograms,
-                onPlay = { playCatchupProgram(it) },
+                onPlay = { prog ->
+                    val idx = catchupPrograms.indexOf(prog).coerceAtLeast(0)
+                    playCatchupAtIndex(idx, catchupPrograms)
+                },
                 onClose = { showCatchupPanel = false }
             )
         }
