@@ -372,9 +372,9 @@ fun FullScreenMediaPlayer(
                         )
                     }
 
-                    if (isLiveTv && hasCatchupSupport) {
+                                        if (isLiveTv && hasCatchupSupport) {
                         Spacer(modifier = Modifier.width(20.dp))
-                        PlayerActionButton(
+                        MediaPlayerIconButton(
                             icon = Icons.Default.History,
                             contentDescription = "Geçmiş Yayınlar",
                             accentColor = aquaAccent,
@@ -392,9 +392,10 @@ fun FullScreenMediaPlayer(
             }
         }
     }
+}
 
 @Composable
-private fun PlayerActionButton(
+private fun MediaPlayerIconButton(
     icon: ImageVector,
     contentDescription: String,
     accentColor: Color,
