@@ -105,7 +105,7 @@ fun LiveTvScreen(
     val channelColumnFocus = remember { FocusRequester() }
     val previewColumnFocus = remember { FocusRequester() }
 
-    fun focusColumn(col: Int) {
+        fun focusColumn(col: Int) {
         val targetCol = when {
             col <= 0 -> 0
             col == 1 && categories.isEmpty() -> 2
@@ -114,6 +114,7 @@ fun LiveTvScreen(
             else -> col
         }
         focusedColumn = targetCol
+        pendingFocusColumn = targetCol
         try {
             when (targetCol) {
                 0 -> navColumnFocus.requestFocus()
@@ -160,12 +161,27 @@ fun LiveTvScreen(
     var liveTimeshiftOffsetMin by remember { mutableIntStateOf(0) }
     var liveNowProgram by remember { mutableStateOf("Canlı Yayın") }
     var liveNextProgram by remember { mutableStateOf("Sonraki Program") }
-
+    var pendingFocusColumn by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(baseChannels) {
         if (baseChannels.isNotEmpty() && (selectedChannel == null || !baseChannels.contains(selectedChannel))) {
             selectedChannel = baseChannels.first()
         }
+    }
+
+    LaunchedEffect(pendingFocusColumn, filteredChannels, selectedCategoryId) {
+        val target = pendingFocusColumn ?: return@LaunchedEffect
+        delay(80)
+        try {
+            when (target) {
+                0 -> navColumnFocus.requestFocus()
+                1 -> categoryColumnFocus.requestFocus()
+                2 -> channelColumnFocus.requestFocus()
+                3 -> previewColumnFocus.requestFocus()
+            }
+            focusedColumn = target
+        } catch (_: Exception) {}
+        pendingFocusColumn = null
     }
 
     val exoPlayer = remember {
@@ -185,7 +201,7 @@ fun LiveTvScreen(
         }
     }
 
-           LaunchedEffect(selectedChannel, serverUrl, username, password) {
+    LaunchedEffect(selectedChannel, serverUrl, username, password) {
         selectedChannel?.let { ch ->
             liveNowProgram = ch.currentProgram
             liveNextProgram = ch.nextProgram
@@ -212,6 +228,7 @@ fun LiveTvScreen(
             }
         }
     }
+ }
 
     fun toggleFavorite(channel: ChannelItem?) {
         val ch = channel ?: return
@@ -329,7 +346,7 @@ fun LiveTvScreen(
         }
     }
 
-    fun playNextCatchupProgram() {
+        fun playNextCatchupProgram() {
         if (catchupPrograms.isEmpty() || activeCatchupIndex <= 0) {
             returnToLiveStream()
         } else {
@@ -378,6 +395,9 @@ fun LiveTvScreen(
                             val maxCol = if (isPortrait) 2 else 3
                             if (focusedColumn < maxCol) {
                                 val nextCol = if (focusedColumn == 0 && categories.isEmpty()) 2 else focusedColumn + 1
+                                if (nextCol == 2 && filteredChannels.isNotEmpty() && filteredChannels.none { it.streamId == selectedChannel?.streamId }) {
+                                    selectedChannel = filteredChannels.first()
+                                }
                                 focusColumn(nextCol)
                                 true
                             } else false
@@ -658,7 +678,7 @@ private fun PortraitLiveTvBody(
     showChannelNumbers: Boolean,
     onToggleFullscreen: () -> Unit
 ) {
-           Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -682,6 +702,9 @@ private fun PortraitLiveTvBody(
                 onSelectTab = onSelectNavTab
             )
             if (categories.isNotEmpty()) {
+                val hasSelectedCategory = remember(categories, selectedCategoryId) {
+                    categories.any { it.id == selectedCategoryId }
+                }
                 LazyColumn(
                     modifier = Modifier
                         .weight(0.35f)
@@ -689,23 +712,35 @@ private fun PortraitLiveTvBody(
                         .background(SidebarDarkBlue, RoundedCornerShape(10.dp))
                         .padding(4.dp)
                 ) {
-
-                    items(categories) { cat ->
+                    itemsIndexed(categories, key = { _, cat -> cat.id }) { index, cat ->
+                        var isFocused by remember { mutableStateOf(false) }
                         val isSelected = selectedCategoryId == cat.id
-                        val catFocusMod = if (isSelected) Modifier.focusRequester(categoryColumnFocus) else Modifier
+                        val shouldAttachFocus = isSelected || (!hasSelectedCategory && index == 0)
+                        val catFocusMod = if (shouldAttachFocus) Modifier.focusRequester(categoryColumnFocus) else Modifier
                         Box(
                             modifier = catFocusMod
                                 .fillMaxWidth()
                                 .padding(vertical = 2.dp)
-                                .background(if (isSelected) Color(0xFF1E3A8A) else Color.Transparent, RoundedCornerShape(6.dp))
-                                .onFocusChanged { if (it.isFocused) onColumnFocused(1) }
+                                .background(
+                                    when {
+                                        isFocused -> AquaAccent.copy(alpha = 0.28f)
+                                        isSelected -> Color(0xFF1E3A8A)
+                                        else -> Color.Transparent
+                                    },
+                                    RoundedCornerShape(6.dp)
+                                )
+                                .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(6.dp))
+                                .onFocusChanged {
+                                    isFocused = it.isFocused
+                                    if (it.isFocused) onColumnFocused(1)
+                                }
                                 .focusable()
                                 .clickable { onSelectCategory(cat.id) }
                                 .padding(8.dp)
                         ) {
                             Text(
                                 text = cat.name,
-                                color = if (isSelected) Color.White else TextSecondary,
+                                color = if (isSelected || isFocused) Color.White else TextSecondary,
                                 fontSize = 12.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -714,16 +749,32 @@ private fun PortraitLiveTvBody(
                     }
                 }
             }
+            val hasSelectedInList = remember(channels, selectedChannel) {
+                channels.any { it.streamId == selectedChannel?.streamId }
+            }
             LazyColumn(modifier = Modifier.weight(0.65f).fillMaxHeight()) {
-                items(channels) { channel ->
-                    val isSelected = selectedChannel == channel
-                    val chFocusMod = if (isSelected) Modifier.focusRequester(channelColumnFocus) else Modifier
+                itemsIndexed(channels, key = { _, ch -> ch.streamId }) { index, channel ->
+                    var isFocused by remember { mutableStateOf(false) }
+                    val isSelected = selectedChannel?.streamId == channel.streamId
+                    val shouldAttachFocus = isSelected || (!hasSelectedInList && index == 0)
+                    val chFocusMod = if (shouldAttachFocus) Modifier.focusRequester(channelColumnFocus) else Modifier
                     Row(
                         modifier = chFocusMod
                             .fillMaxWidth()
                             .padding(vertical = 3.dp)
-                            .background(if (isSelected) Color(0xFF1E3A8A) else CardDarkBlue, RoundedCornerShape(8.dp))
-                            .onFocusChanged { if (it.isFocused) onColumnFocused(2) }
+                            .background(
+                                when {
+                                    isFocused -> AquaAccent.copy(alpha = 0.28f)
+                                    isSelected -> Color(0xFF1E3A8A)
+                                    else -> CardDarkBlue
+                                },
+                                RoundedCornerShape(8.dp)
+                            )
+                            .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
+                            .onFocusChanged {
+                                isFocused = it.isFocused
+                                if (it.isFocused) onColumnFocused(2)
+                            }
                             .focusable()
                             .clickable { onSelectChannel(channel) }
                             .padding(horizontal = 8.dp, vertical = 9.dp),
@@ -788,6 +839,9 @@ private fun LandscapeLiveTvBody(
         )
 
         if (categories.isNotEmpty()) {
+            val hasSelectedCategory = remember(categories, selectedCategoryId) {
+                categories.any { it.id == selectedCategoryId }
+            }
             LazyColumn(
                 modifier = Modifier
                     .weight(0.20f)
@@ -795,10 +849,11 @@ private fun LandscapeLiveTvBody(
                     .background(SidebarDarkBlue, RoundedCornerShape(12.dp))
                     .padding(6.dp)
             ) {
-                items(categories) { cat ->
+                itemsIndexed(categories, key = { _, cat -> cat.id }) { index, cat ->
                     var isFocused by remember { mutableStateOf(false) }
                     val isSelected = selectedCategoryId == cat.id
-                    val catFocusMod = if (isSelected) Modifier.focusRequester(categoryColumnFocus) else Modifier
+                    val shouldAttachFocus = isSelected || (!hasSelectedCategory && index == 0)
+                    val catFocusMod = if (shouldAttachFocus) Modifier.focusRequester(categoryColumnFocus) else Modifier
                     Box(
                         modifier = catFocusMod
                             .fillMaxWidth()
@@ -833,11 +888,15 @@ private fun LandscapeLiveTvBody(
         }
 
         Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
+            val hasSelectedInList = remember(channels, selectedChannel) {
+                channels.any { it.streamId == selectedChannel?.streamId }
+            }
             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(channels) { channel ->
+                itemsIndexed(channels, key = { _, ch -> ch.streamId }) { index, channel ->
                     var isFocused by remember { mutableStateOf(false) }
-                    val isSelected = selectedChannel == channel
-                    val chFocusMod = if (isSelected) Modifier.focusRequester(channelColumnFocus) else Modifier
+                    val isSelected = selectedChannel?.streamId == channel.streamId
+                    val shouldAttachFocus = isSelected || (!hasSelectedInList && index == 0)
+                    val chFocusMod = if (shouldAttachFocus) Modifier.focusRequester(channelColumnFocus) else Modifier
                     Row(
                         modifier = chFocusMod
                             .fillMaxWidth()
@@ -880,92 +939,6 @@ private fun LandscapeLiveTvBody(
                 }
             }
         }
-
-        Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
-            var playerFocused by remember { mutableStateOf(false) }
-            Box(
-                modifier = Modifier
-                    .focusRequester(previewColumnFocus)
-                    .fillMaxWidth()
-                    .height(190.dp)
-                    .background(Color.Black, RoundedCornerShape(14.dp))
-                    .border(if (playerFocused) 2.5.dp else 1.5.dp, if (playerFocused) Color.White else AquaAccent, RoundedCornerShape(14.dp))
-                    .clip(RoundedCornerShape(14.dp))
-                    .onFocusChanged {
-                        playerFocused = it.isFocused
-                        if (it.isFocused) onColumnFocused(3)
-                    }
-                    .focusable()
-                    .clickable { onToggleFullscreen() }
-            ) {
-                AndroidView(
-                    factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } },
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .background(CardDarkBlue, RoundedCornerShape(12.dp))
-                    .border(1.dp, Color(0xFF2B3F66), RoundedCornerShape(12.dp))
-                    .padding(12.dp)
-            ) {
-                Text(
-                    text = selectedChannel?.name ?: "Kanal Seçilmedi",
-                    color = AquaAccent,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = nowProgramText,
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = nextProgramText,
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (selectedChannel?.hasCatchup == true) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    var catchupBtnFocused by remember { mutableStateOf(false) }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(if (catchupBtnFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(8.dp))
-                            .border(1.dp, if (catchupBtnFocused) Color.White else AquaAccent, RoundedCornerShape(8.dp))
-                            .onFocusChanged {
-                                catchupBtnFocused = it.isFocused
-                                if (it.isFocused) onColumnFocused(3)
-                            }
-                            .focusable()
-                            .clickable { onOpenCatchup() }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "⏪ Kaçırılan Yayınlar (7 Gün)",
-                            color = if (catchupBtnFocused) Color.Black else AquaAccent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun CatchupOverlayDialog(
