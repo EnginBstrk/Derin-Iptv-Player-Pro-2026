@@ -394,7 +394,7 @@ fun FullScreenMediaPlayer(
                                     color = if (isBarFocused) Color(0xFF00D2FF) else Color.Transparent,
                                     shape = RoundedCornerShape(8.dp)
                                 )
-                                .focusRequester(timelineFocus)
+                                                                .focusRequester(timelineFocus)
                                 .onFocusChanged { isBarFocused = it.isFocused }
                                 .onPreviewKeyEvent { keyEvent ->
                                     if (keyEvent.type == KeyEventType.KeyDown) {
@@ -432,16 +432,35 @@ fun FullScreenMediaPlayer(
                                 .padding(horizontal = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(if (isBarFocused) 6.dp else 4.dp),
-                                color = Color(0xFF00D2FF),
-                                trackColor = Color(0xFF334155)
+                            Slider(
+                                value = activePosMs.toFloat(),
+                                onValueChange = { newVal ->
+                                    isDragging = true
+                                    scrubPosMs = newVal.toLong().coerceIn(0L, totalDurationMs)
+                                    touchOsd()
+                                },
+                                onValueChangeFinished = {
+                                    val finalTarget = scrubPosMs.coerceIn(0L, totalDurationMs)
+                                    exoPlayer.seekTo(finalTarget)
+                                    currentPos = finalTarget
+                                    isDragging = false
+                                    touchOsd()
+                                },
+                                valueRange = 0f..totalDurationMs.toFloat(),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = if (isBarFocused || isDragging) Color.White else Color(0xFF00D2FF),
+                                    activeTrackColor = Color(0xFF00D2FF),
+                                    inactiveTrackColor = Color(0xFF334155)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
-                        Text(if (effectiveDuration > 0L) formatMillis(effectiveDuration) else "--:--", color = Color.White, fontSize = 10.sp)
+                        Text(
+                            text = formatMillis(totalDurationMs),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                 }
@@ -451,22 +470,29 @@ fun FullScreenMediaPlayer(
                     horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (isLiveTv) {
-                        OsdButton("▲ K+", onClick = onChannelUp)
-                        OsdButton("▼ K-", onClick = onChannelDown)
+                    if (isLiveTv && !isCatchup) {
+                        OsdButton("▲ K+", onClick = { onChannelUp(); touchOsd() })
+                        OsdButton("▼ K-", onClick = { onChannelDown(); touchOsd() })
                     }
                     if (hasCatchupSupport) {
-                        OsdButton("⏮ Önceki", onClick = onPreviousProgram)
+                        OsdButton("⏮ Önceki", onClick = { onPreviousProgram(); touchOsd() })
                     }
-                    if (!isLiveTv) {
-                        OsdButton("⏪ -10s", onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000).coerceAtLeast(0L)) })
+                    if (!isLiveTv || isCatchup) {
+                        OsdButton("⏪ -10s", onClick = {
+                            val target = (exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)
+                            exoPlayer.seekTo(target)
+                            currentPos = target
+                            touchOsd()
+                        })
                     }
 
                     OsdButton(
                         text = if (isPlaying) "⏸" else "▶",
                         modifier = Modifier.focusRequester(playPauseFocus),
-                        onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }
-                    )
+                        onClick = {
+                            if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                            touchOsd()
+                        }
 
                     if (!isLiveTv) {
                         OsdButton("⏩ +10s", onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000) })
