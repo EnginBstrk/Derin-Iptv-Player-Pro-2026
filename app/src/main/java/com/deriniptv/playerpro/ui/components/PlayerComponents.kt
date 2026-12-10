@@ -374,9 +374,7 @@ fun FullScreenMediaPlayer(
                     OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
                 }
             }
-        }
-
-                            if (isCatchup) {
+        }                    if (isCatchup) {
                         Spacer(modifier = Modifier.width(16.dp))
                         TextButton(onClick = onReturnToLive) {
                             Text("● CANLIYA DÖN", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
@@ -386,25 +384,56 @@ fun FullScreenMediaPlayer(
             }
         }
     }
-} 
+
+@Composable
+private fun OsdButton(
+    text: String,
+    isAccent: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier
+            .background(
+                when {
+                    isFocused -> Color(0xFF00D2FF)
+                    isAccent -> Color(0xFF1E3A8A)
+                    else -> Color(0xFF131E36)
+                },
+                RoundedCornerShape(8.dp)
+            )
+            .border(1.5.dp, if (isFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
+            .onFocusChanged { isFocused = it.isFocused }
+            .focusable()
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = text,
+            color = if (isFocused) Color.Black else Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
 
 @Composable
 private fun PlayerActionButton(
-
     text: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
     Box(
-
         modifier = modifier
             .background(if (isFocused) Color(0xFF00D2FF) else Color(0xFF131E36), RoundedCornerShape(8.dp))
             .border(1.5.dp, if (isFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
             .onFocusChanged { isFocused = it.isFocused }
             .focusable()
             .clickable { onClick() }
-                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            .padding(horizontal = 8.dp, vertical = 5.dp)
     ) {
         Text(
             text = text,
@@ -448,6 +477,7 @@ private fun TrackSelectionDialog(exoPlayer: ExoPlayer, mode: String, onDismiss: 
                 }
             }
         }
+
         else -> {
             val textGroups = exoPlayer.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
             val list = mutableListOf<Pair<String, () -> Unit>>("Altyazıyı Kapat" to {
