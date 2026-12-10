@@ -298,7 +298,7 @@ fun FullScreenMediaPlayer(
             }
 
                                   Column(
-                modifier = Modifier
+                               modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .wrapContentHeight()
@@ -309,25 +309,56 @@ fun FullScreenMediaPlayer(
                 if (effectiveDuration > 0L || isCatchup) {
                     val safeDuration = if (effectiveDuration > 0L) effectiveDuration else (currentPos + 60_000L).coerceAtLeast(1L)
                     val progress = (currentPos.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
+                    var isBarFocused by remember { mutableStateOf(false) }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(18.dp),
+                            .height(22.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(formatMillis(currentPos), color = Color.White, fontSize = 10.sp)
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(14.dp)
-                                .padding(horizontal = 8.dp),
+                                .height(18.dp)
+                                .padding(horizontal = 8.dp)
+                                .border(
+                                    width = if (isBarFocused) 1.5.dp else 0.dp,
+                                    color = if (isBarFocused) Color(0xFF00D2FF) else Color.Transparent,
+                                    shape = RoundedCornerShape(6.dp)
+                                )
+                                .onFocusChanged { isBarFocused = it.isFocused }
+                                .onPreviewKeyEvent { keyEvent ->
+                                    if (keyEvent.type == KeyEventType.KeyDown) {
+                                        when (keyEvent.key) {
+                                            Key.DirectionRight -> {
+                                                val target = (exoPlayer.currentPosition + 10_000L)
+                                                    .coerceAtMost(safeDuration)
+                                                exoPlayer.seekTo(target)
+                                                true
+                                            }
+                                            Key.DirectionLeft -> {
+                                                val target = (exoPlayer.currentPosition - 10_000L)
+                                                    .coerceAtLeast(0L)
+                                                exoPlayer.seekTo(target)
+                                                true
+                                            }
+                                            else -> false
+                                        }
+                                    } else {
+                                        false
+                                    }
+                                }
+                                .focusable()
+                                .padding(horizontal = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             LinearProgressIndicator(
                                 progress = { progress },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(4.dp),
+                                    .height(if (isBarFocused) 6.dp else 4.dp),
                                 color = Color(0xFF00D2FF),
                                 trackColor = Color(0xFF334155)
                             )
@@ -374,16 +405,9 @@ fun FullScreenMediaPlayer(
                     OsdButton("💬 Altyazı", onClick = { activeDialog = "SUBTITLE" })
                 }
             }
-        }                    if (isCatchup) {
-                        Spacer(modifier = Modifier.width(16.dp))
-                        TextButton(onClick = onReturnToLive) {
-                            Text("● CANLIYA DÖN", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
         }
     }
+}
 
 @Composable
 private fun OsdButton(
@@ -403,6 +427,7 @@ private fun OsdButton(
                 },
                 RoundedCornerShape(8.dp)
             )
+
             .border(1.5.dp, if (isFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
             .onFocusChanged { isFocused = it.isFocused }
             .focusable()
