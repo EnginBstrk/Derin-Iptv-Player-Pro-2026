@@ -375,7 +375,7 @@ fun FullScreenMediaPlayer(
                             onClick = {
                                 onChannelDown()
                                 registerInteraction()
-                            }
+                                             }
                         )
                     }
 
@@ -399,7 +399,6 @@ fun FullScreenMediaPlayer(
             }
         }
     }
-}
 
 @Composable
 private fun PlayerActionButton(
