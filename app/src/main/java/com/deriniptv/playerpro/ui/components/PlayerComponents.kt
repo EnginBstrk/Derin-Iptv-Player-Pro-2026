@@ -376,18 +376,21 @@ fun FullScreenMediaPlayer(
             }
         }
 
-        if (activeDialog != null) {
-            TrackSelectionDialog(
-                exoPlayer = exoPlayer,
-                mode = activeDialog!!,
-                onDismiss = { activeDialog = null }
-            )
+                            if (isCatchup) {
+                        Spacer(modifier = Modifier.width(16.dp))
+                        TextButton(onClick = onReturnToLive) {
+                            Text("● CANLIYA DÖN", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
         }
     }
-}
+} 
 
 @Composable
-private fun OsdButton(
+private fun PlayerActionButton(
+
     text: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
