@@ -497,7 +497,7 @@ fun FullScreenMediaPlayer(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
-                ) { // <--- Sadece bu ") {" kapanış-açılış satırını ekleyin
+                ) { 
                     if (isLiveTv && !isCatchup) {
 
                     if (!isLiveTv) {
