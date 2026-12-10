@@ -367,42 +367,7 @@ fun FullScreenMediaPlayer(
                             onClick = { seekBy(-10_000L) }
                         )
                         Spacer(modifier = Modifier.width(20.dp))
-                    } else {
-                        PlayerActionButton(
-                            icon = Icons.Default.SkipPrevious,
-                            contentDescription = "Önceki Kanal",
-                            accentColor = aquaAccent,
-                            onClick = {
-                                onChannelUp()
-                                registerInteraction()
-                            }
-                        )
-                        Spacer(modifier = Modifier.width(20.dp))
-                    }
-
-                    PlayerActionButton(
-                        icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Duraklat" else "Oynat",
-                        accentColor = aquaAccent,
-                        size = 54.dp,
-                        focusRequester = playPauseFocusRequester,
-                        onClick = {
-                            if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                            isPlaying = exoPlayer.isPlaying
-                            registerInteraction()
-                        }
-                    )
-
-                    Spacer(modifier = Modifier.width(20.dp))
-
-                    if (!isLiveTv || isCatchup) {
-                        PlayerActionButton(
-                            icon = Icons.Default.Forward10,
-                            contentDescription = "10 Saniye İleri",
-                            accentColor = aquaAccent,
-                            onClick = { seekBy(10_000L) }
-                        )
-                    } else {
+                                       } else {
                         PlayerActionButton(
                             icon = Icons.Default.SkipNext,
                             contentDescription = "Sonraki Kanal",
@@ -424,7 +389,7 @@ fun FullScreenMediaPlayer(
                         )
                     }
 
-                                                          if (isCatchup) {
+                    if (isCatchup) {
                         Spacer(modifier = Modifier.width(16.dp))
                         TextButton(onClick = onReturnToLive) {
                             Text("● CANLIYA DÖN", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
@@ -434,8 +399,8 @@ fun FullScreenMediaPlayer(
             }
         }
     }
-} 
-    
+}
+
 @Composable
 private fun PlayerActionButton(
     icon: ImageVector,
