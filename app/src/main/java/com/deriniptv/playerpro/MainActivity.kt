@@ -2,8 +2,7 @@ package com.deriniptv.playerpro
 
 import android.content.Context
 import android.os.Bundle
-import android.view.WindowManager 
-import com.deriniptv.playerpro.ui.splash.SplashScreen
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -18,6 +17,7 @@ import com.deriniptv.playerpro.ui.livetv.ChannelItem
 import com.deriniptv.playerpro.ui.livetv.LiveTvScreen
 import com.deriniptv.playerpro.ui.login.LoginScreen
 import com.deriniptv.playerpro.ui.settings.SettingsScreen
+import com.deriniptv.playerpro.ui.splash.SplashScreen
 import com.deriniptv.playerpro.ui.vod.VodItem
 import com.deriniptv.playerpro.ui.vod.VodScreen
 import kotlinx.coroutines.Dispatchers
@@ -38,8 +38,8 @@ class MainActivity : ComponentActivity() {
             var password by remember { mutableStateOf(prefs.getString("password", "") ?: "") }
 
             var currentScreen by remember {
-    mutableStateOf(if (serverUrl.isNotEmpty() && username.isNotEmpty()) "SPLASH" else "LOGIN")
-}
+                mutableStateOf(if (serverUrl.isNotEmpty() && username.isNotEmpty()) "SPLASH" else "LOGIN")
+            }
 
             var liveCategories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
             var vodCategories by remember { mutableStateOf<List<CategoryItem>>(emptyList()) }
@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
                         val u = username.trim()
                         val p = password.trim()
 
-                                                withContext(Dispatchers.IO) { repo.fetchLiveChannels(u, p) }
+                        withContext(Dispatchers.IO) { repo.fetchLiveChannels(u, p) }
                             .onSuccess {
                                 liveChannels = it
                                 android.widget.Toast.makeText(this@MainActivity, "Yüklendi: ${it.size} kanal", android.widget.Toast.LENGTH_SHORT).show()
@@ -95,7 +95,31 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-                                              Box(modifier = Modifier.fillMaxSize()) {
+
+            // Ayarlardan gizlenen grupları anlık olarak oku ve listelerden filtrele
+            val hiddenGroupIds = remember(currentScreen) {
+                prefs.getStringSet("hidden_group_ids", emptySet()) ?: emptySet()
+            }
+            val visibleLiveCategories = remember(liveCategories, hiddenGroupIds) {
+                liveCategories.filter { !hiddenGroupIds.contains("LIVE_${it.id}") }
+            }
+            val visibleLiveChannels = remember(liveChannels, hiddenGroupIds) {
+                liveChannels.filter { !hiddenGroupIds.contains("LIVE_${it.categoryId}") }
+            }
+            val visibleVodCategories = remember(vodCategories, hiddenGroupIds) {
+                vodCategories.filter { !hiddenGroupIds.contains("VOD_${it.id}") }
+            }
+            val visibleMovies = remember(movies, hiddenGroupIds) {
+                movies.filter { !hiddenGroupIds.contains("VOD_${it.categoryId}") }
+            }
+            val visibleSeriesCategories = remember(seriesCategories, hiddenGroupIds) {
+                seriesCategories.filter { !hiddenGroupIds.contains("SERIES_${it.id}") }
+            }
+            val visibleSeries = remember(series, hiddenGroupIds) {
+                series.filter { !hiddenGroupIds.contains("SERIES_${it.categoryId}") }
+            }
+
+            Box(modifier = Modifier.fillMaxSize()) {
                 when (currentScreen) {
                     "LOGIN" -> LoginScreen(
                         onLoginSuccess = { url, user, pass ->
@@ -120,8 +144,8 @@ class MainActivity : ComponentActivity() {
                         serverUrl = serverUrl,
                         username = username,
                         password = password,
-                        channels = liveChannels,
-                        categories = liveCategories,
+                        channels = visibleLiveChannels,
+                        categories = visibleLiveCategories,
                         onlyCatchupChannels = false,
                         onBack = { currentScreen = "HOME" },
                         onNavigateHome = { currentScreen = "HOME" },
@@ -133,8 +157,8 @@ class MainActivity : ComponentActivity() {
                         serverUrl = serverUrl,
                         username = username,
                         password = password,
-                        channels = liveChannels,
-                        categories = liveCategories,
+                        channels = visibleLiveChannels,
+                        categories = visibleLiveCategories,
                         onlyCatchupChannels = true,
                         onBack = { currentScreen = "HOME" },
                         onNavigateHome = { currentScreen = "HOME" },
@@ -149,8 +173,8 @@ class MainActivity : ComponentActivity() {
                             serverUrl = serverUrl,
                             username = username,
                             password = password,
-                            items = movies,
-                            categories = vodCategories,
+                            items = visibleMovies,
+                            categories = visibleVodCategories,
                             onBack = { currentScreen = "LIVE_TV" }
                         )
                     }
@@ -161,8 +185,8 @@ class MainActivity : ComponentActivity() {
                             serverUrl = serverUrl,
                             username = username,
                             password = password,
-                            items = series,
-                            categories = seriesCategories,
+                            items = visibleSeries,
+                            categories = visibleSeriesCategories,
                             onBack = { currentScreen = "LIVE_TV" }
                         )
                     }
