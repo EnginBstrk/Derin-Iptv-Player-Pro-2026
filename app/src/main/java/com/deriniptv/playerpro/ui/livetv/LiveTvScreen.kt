@@ -835,6 +835,14 @@ private fun LandscapeLiveTvBody(
     onOpenCatchup: () -> Unit = {},
     onToggleFullscreen: () -> Unit
 ) {
+    val categoryListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val channelListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(selectedCategoryId, activeNavTab) {
+        channelListState.scrollToItem(0)
+    }
+
     Row(modifier = Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         LeftNavigationSidebar(
             activeTab = activeNavTab,
@@ -848,13 +856,14 @@ private fun LandscapeLiveTvBody(
                 categories.any { it.id == selectedCategoryId }
             }
             LazyColumn(
+                state = categoryListState,
                 modifier = Modifier
                     .weight(0.20f)
                     .fillMaxHeight()
                     .background(SidebarDarkBlue, RoundedCornerShape(12.dp))
                     .padding(6.dp)
             ) {
-                itemsIndexed(categories, key = { _, cat -> cat.id }) { index, cat ->
+                itemsIndexed(categories, key = { index, cat -> "${cat.id}_$index" }) { index, cat ->
                     var isFocused by remember { mutableStateOf(false) }
                     val isSelected = selectedCategoryId == cat.id
                     val shouldAttachFocus = isSelected || (!hasSelectedCategory && index == 0)
@@ -874,7 +883,28 @@ private fun LandscapeLiveTvBody(
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
                             .onFocusChanged {
                                 isFocused = it.isFocused
-                                if (it.isFocused) onColumnFocused(1)
+                                if (it.isFocused) {
+                                    onColumnFocused(1)
+                                    coroutineScope.launch {
+                                        categoryListState.animateScrollToItem(index)
+                                    }
+                                }
+                            }
+                            .onKeyEvent { keyEvent ->
+                                if (keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.DirectionRight) {
+                                    if (channels.isNotEmpty()) {
+                                        coroutineScope.launch {
+                                            channelListState.scrollToItem(0)
+                                            delay(40)
+                                            try { channelColumnFocus.requestFocus() } catch (_: Exception) {}
+                                        }
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                } else {
+                                    false
+                                }
                             }
                             .focusable()
                             .clickable { onSelectCategory(cat.id) }
@@ -893,14 +923,19 @@ private fun LandscapeLiveTvBody(
         }
 
         Column(modifier = Modifier.weight(0.36f).fillMaxHeight()) {
-            val hasSelectedInList = remember(channels, selectedChannel) {
-                channels.any { it.streamId == selectedChannel?.streamId }
+            val selectedIndex = remember(channels, selectedChannel) {
+                channels.indexOfFirst { it.streamId == selectedChannel?.streamId }
             }
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                itemsIndexed(channels, key = { _, ch -> ch.streamId }) { index, channel ->
+            val targetFocusIndex = if (selectedIndex in 0..7) selectedIndex else 0
+
+            LazyColumn(
+                state = channelListState,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                itemsIndexed(channels, key = { index, ch -> "${ch.streamId}_$index" }) { index, channel ->
                     var isFocused by remember { mutableStateOf(false) }
                     val isSelected = selectedChannel?.streamId == channel.streamId
-                    val shouldAttachFocus = isSelected || (!hasSelectedInList && index == 0)
+                    val shouldAttachFocus = (index == targetFocusIndex)
                     val chFocusMod = if (shouldAttachFocus) Modifier.focusRequester(channelColumnFocus) else Modifier
                     Row(
                         modifier = chFocusMod
@@ -917,8 +952,70 @@ private fun LandscapeLiveTvBody(
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
                             .onFocusChanged {
                                 isFocused = it.isFocused
-                                if (it.isFocused) onColumnFocused(2)
+                                if (it.isFocused) {
+                                    onColumnFocused(2)
+                                    coroutineScope.launch {
+                                        channelListState.animateScrollToItem(index)
+                                    }
+                                }
                             }
+                            .onKeyEvent { keyEvent ->
+                                if (keyEvent.type == KeyEventType.KeyDown &&
+                                    (keyEvent.key == Key.DirectionCenter || keyEvent.key == Key.Enter)
+                                ) {
+                                    onSelectChannel(channel)
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            .focusable()
+                            .clickable { onSelectChannel(channel) }
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (showChannelNumbers) {
+                            Text(channel.number.toString(), color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(32.dp))
+                        }
+                        AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(28.dp).padding(end = 8.dp))
+                        Text(
+                            text = channel.name,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (showBadge && channel.hasCatchup) {
+                            Text("⏪", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(0.44f)
+                .fillMaxHeight()
+                .background(SidebarDarkBlue, RoundedCornerShape(12.dp))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            var previewFocused by remember { mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .focusRequester(previewColumnFocus)
+                    .fillMaxWidth()
+                    .weight(0.62f)
+                    .background(Color.Black, RoundedCornerShape(10.dp))
+                    .border(if (previewFocused) 2.dp else 1.5.dp, AquaAccent, RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(10.dp))
+                    .onFocusChanged {
+                        previewFocused = it.isFocused
+                        if (it.isFocused) onColumnFocused(3)
+                    }
                             .focusable()
                             .clickable { onSelectChannel(channel) }
                             .padding(horizontal = 10.dp, vertical = 9.dp),
