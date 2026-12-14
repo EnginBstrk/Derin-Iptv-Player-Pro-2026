@@ -75,21 +75,61 @@ fun VodScreen(
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     val scope = rememberCoroutineScope()
 
+    // Filmler ve Diziler için ayrı "Son İzlenenler" hafıza anahtarı
+    val isSeriesSection = title.contains("Dizi", ignoreCase = true)
+    val recentPrefKey = if (isSeriesSection) "recent_series_ids" else "recent_movie_ids"
+
+    var recentIds by remember(recentPrefKey) {
+        val raw = prefs.getString(recentPrefKey, "") ?: ""
+        val parsed = raw.split(",").mapNotNull { it.trim().toIntOrNull() }
+        mutableStateOf(parsed)
+    }
+
+    fun recordRecentlyWatched(itemId: Int) {
+        if (itemId <= 0) return
+        val updated = (listOf(itemId) + recentIds.filter { it != itemId }).take(50)
+        recentIds = updated
+        prefs.edit().putString(recentPrefKey, updated.joinToString(",")).apply()
+    }
+
+    // Kategori listesinin en başına "🕒 Son İzlenenler" sekmesini ekle
+    val effectiveCategories = remember(categories) {
+        if (categories.isEmpty()) {
+            listOf(
+                CategoryItem(id = "RECENT", name = "🕒 Son İzlenenler"),
+                CategoryItem(id = "ALL", name = "Tümü")
+            )
+        } else {
+            val cleaned = categories.filter { it.id != "RECENT" }
+            listOf(CategoryItem(id = "RECENT", name = "🕒 Son İzlenenler")) + cleaned
+        }
+    }
+
     var selectedCategoryId by remember { mutableStateOf("ALL") }
     var searchQuery by remember { mutableStateOf("") }
     var playingUrl by remember { mutableStateOf<String?>(null) }
     var playingTitle by remember { mutableStateOf("") }
+    var playingContentId by remember { mutableStateOf("") }
     var showRightDrawer by remember { mutableStateOf(false) }
 
     var selectedSeriesForEpisodes by remember { mutableStateOf<VodItem?>(null) }
     var episodes by remember { mutableStateOf<List<EpisodeItem>>(emptyList()) }
     var isLoadingEpisodes by remember { mutableStateOf(false) }
 
-    val filteredItems = remember(items, selectedCategoryId, searchQuery) {
-        items.filter { item ->
-            val matchesCat = selectedCategoryId == "ALL" || item.categoryId == selectedCategoryId
-            val matchesSearch = searchQuery.isBlank() || item.title.contains(searchQuery.trim(), ignoreCase = true)
-            matchesCat && matchesSearch
+    val filteredItems = remember(items, selectedCategoryId, searchQuery, recentIds) {
+        val baseList = if (selectedCategoryId == "RECENT") {
+            val itemMap = items.associateBy { it.id }
+            recentIds.mapNotNull { id -> itemMap[id] }
+        } else {
+            items.filter { item ->
+                selectedCategoryId == "ALL" || item.categoryId == selectedCategoryId
+            }
+        }
+
+        if (searchQuery.isBlank()) {
+            baseList
+        } else {
+            baseList.filter { it.title.contains(searchQuery.trim(), ignoreCase = true) }
         }
     }
 
@@ -113,7 +153,9 @@ fun VodScreen(
         val baseUrl = cleanUrl.trimEnd('/')
 
         if (!item.isSeries) {
+            recordRecentlyWatched(item.id)
             playingTitle = item.title
+            playingContentId = "movie_${item.id}"
             playingUrl = "$baseUrl/movie/$username/$password/${item.id}.${item.extension}"
         } else {
             selectedSeriesForEpisodes = item
@@ -153,6 +195,7 @@ fun VodScreen(
                 exoPlayer = exoPlayer,
                 title = playingTitle,
                 subtitle = title,
+                contentId = playingContentId,
                 isLiveTv = false,
                 aspectRatioMode = aspectRatioMode,
                 onOpenMenu = { showRightDrawer = true },
