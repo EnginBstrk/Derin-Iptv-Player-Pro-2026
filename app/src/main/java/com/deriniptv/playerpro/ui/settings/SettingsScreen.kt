@@ -258,13 +258,21 @@ fun SettingsScreen(onEditLogin: () -> Unit, onBack: () -> Unit) {
                                     checkedTrackColor = AquaAccent
                                 )
                             )
-                        } else {
+                         } else {
                             Text(
                                 text = currentChoice,
                                 color = AquaAccent,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
-                                   if (showHideGroupsDialog) {
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+        if (showHideGroupsDialog) {
         val allGroups = remember(liveCategories, vodCategories, seriesCategories) {
             buildList {
                 liveCategories.filter { it.id != "ALL" }.forEach { add("Canlı TV • ${it.name}" to "LIVE_${it.id}") }
