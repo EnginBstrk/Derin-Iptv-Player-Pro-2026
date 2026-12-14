@@ -303,11 +303,11 @@ fun SettingsScreen(
         HideGroupsDialog(
             groups = allGroups,
             hiddenIds = hiddenGroupIds,
-            onToggleGroup = { groupKey ->
-                val updated = hiddenGroupIds.toMutableSet()
+                        onToggleGroup = { groupKey ->
+                val updated = HashSet(hiddenGroupIds)
                 if (updated.contains(groupKey)) updated.remove(groupKey) else updated.add(groupKey)
                 hiddenGroupIds = updated
-                prefs.edit().putStringSet("hidden_group_ids", updated).apply()
+                prefs.edit().putStringSet("hidden_group_ids", HashSet(updated)).apply()
             },
             onClose = { showHideGroupsDialog = false }
         )
