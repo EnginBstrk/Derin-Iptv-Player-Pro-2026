@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +12,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -18,13 +20,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.deriniptv.playerpro.data.repository.CategoryItem
 import com.deriniptv.playerpro.data.repository.XtreamRepository
 import com.deriniptv.playerpro.ui.theme.*
 
@@ -57,11 +66,22 @@ private fun SharedPreferences.getSafeString(key: String, default: String): Strin
 }
 
 @Composable
-fun SettingsScreen(onEditLogin: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(
+    liveCategories: List<CategoryItem> = emptyList(),
+    vodCategories: List<CategoryItem> = emptyList(),
+    seriesCategories: List<CategoryItem> = emptyList(),
+    onEditLogin: () -> Unit,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE) }
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+
+    var showHideGroupsDialog by remember { mutableStateOf(false) }
+    var hiddenGroupIds by remember {
+        mutableStateOf(prefs.getStringSet("hidden_group_ids", emptySet()) ?: emptySet())
+    }
 
     val categories = listOf(
         "Genel", "Catch-Up (TV Arşivi)", "Görünüm", "Kanallar", "Rehber",
