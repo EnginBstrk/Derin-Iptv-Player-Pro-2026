@@ -456,7 +456,7 @@ fun FullScreenMediaPlayer(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )                                                
-                        
+                      
                         Box(
                             modifier = Modifier
                                 .weight(1f)
