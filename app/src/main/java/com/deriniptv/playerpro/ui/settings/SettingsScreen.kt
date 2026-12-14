@@ -264,7 +264,136 @@ fun SettingsScreen(onEditLogin: () -> Unit, onBack: () -> Unit) {
                                 color = AquaAccent,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
-                            )
+                                   if (showHideGroupsDialog) {
+        val allGroups = remember(liveCategories, vodCategories, seriesCategories) {
+            buildList {
+                liveCategories.filter { it.id != "ALL" }.forEach { add("Canlı TV • ${it.name}" to "LIVE_${it.id}") }
+                vodCategories.filter { it.id != "ALL" }.forEach { add("Film • ${it.name}" to "VOD_${it.id}") }
+                seriesCategories.filter { it.id != "ALL" }.forEach { add("Dizi • ${it.name}" to "SERIES_${it.id}") }
+            }
+        }
+        HideGroupsDialog(
+            groups = allGroups,
+            hiddenIds = hiddenGroupIds,
+            onToggleGroup = { groupKey ->
+                val updated = hiddenGroupIds.toMutableSet()
+                if (updated.contains(groupKey)) updated.remove(groupKey) else updated.add(groupKey)
+                hiddenGroupIds = updated
+                prefs.edit().putStringSet("hidden_group_ids", updated).apply()
+            },
+            onClose = { showHideGroupsDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun HideGroupsDialog(
+    groups: List<Pair<String, String>>,
+    hiddenIds: Set<String>,
+    onToggleGroup: (String) -> Unit,
+    onClose: () -> Unit
+) {
+    val firstFocus = remember { FocusRequester() }
+    val closeFocus = remember { FocusRequester() }
+
+    BackHandler { onClose() }
+
+    LaunchedEffect(groups) {
+        kotlinx.coroutines.delay(120)
+        try {
+            if (groups.isNotEmpty()) firstFocus.requestFocus() else closeFocus.requestFocus()
+        } catch (_: Exception) {}
+    }
+
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xD9000000)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth(0.75f)
+                    .fillMaxHeight(0.84f)
+                    .background(CardDarkBlue, RoundedCornerShape(16.dp))
+                    .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Grupları Gizle (${hiddenIds.size} gizli)",
+                        color = AquaAccent,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    var closeFocused by remember { mutableStateOf(false) }
+                    Box(
+                        modifier = Modifier
+                            .focusRequester(closeFocus)
+                            .background(if (closeFocused) AquaAccent else Color(0xFF0F172A), RoundedCornerShape(8.dp))
+                            .border(1.dp, if (closeFocused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
+                            .onFocusChanged { closeFocused = it.isFocused }
+                            .focusable()
+                            .clickable { onClose() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text("✓ Tamam", color = if (closeFocused) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (groups.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Henüz yüklü grup bulunamadı.", color = TextSecondary, fontSize = 14.sp)
+                    }
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        itemsIndexed(groups, key = { idx, item -> "${item.second}_$idx" }) { index, (label, keyId) ->
+                            var isFocused by remember { mutableStateOf(false) }
+                            val isHidden = hiddenIds.contains(keyId)
+                            val focusMod = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier
+
+                            Row(
+                                modifier = focusMod
+                                    .fillMaxWidth()
+                                    .background(if (isFocused) FocusedBlue else Color(0xFF0F172A), RoundedCornerShape(8.dp))
+                                    .border(1.5.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
+                                    .onFocusChanged { isFocused = it.isFocused }
+                                    .onKeyEvent { event ->
+                                        if (event.type == KeyEventType.KeyDown &&
+                                            (event.key == Key.DirectionCenter || event.key == Key.Enter)
+                                        ) {
+                                            onToggleGroup(keyId)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                    .focusable()
+                                    .clickable { onToggleGroup(keyId) }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (isHidden) TextSecondary else Color.White,
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = if (isHidden) "🚫 Gizli" else "👁 Görünür",
+                                    color = if (isHidden) Color(0xFFF87171) else AquaAccent,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
@@ -272,3 +401,4 @@ fun SettingsScreen(onEditLogin: () -> Unit, onBack: () -> Unit) {
         }
     }
 }
+ 
