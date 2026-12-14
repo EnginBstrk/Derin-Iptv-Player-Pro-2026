@@ -223,10 +223,8 @@ fun SettingsScreen(
                             .background(if (isFocused) FocusedBlue else CardDarkBlue.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
                             .onFocusChanged { isFocused = it.isFocused }
-                            .focusable()
-                            .clickable {
+                            .focusable()                            .clickable {
                                 when {
-                                                                    when {
                                     opt.key == "edit_login" -> onEditLogin()
                                     opt.key == "hide_groups" -> showHideGroupsDialog = true
                                     opt.key == "backup" -> {
