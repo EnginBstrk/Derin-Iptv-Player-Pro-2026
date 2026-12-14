@@ -456,8 +456,7 @@ fun FullScreenMediaPlayer(
                             color = if (isDragging || isBarFocused) Color(0xFF00D2FF) else Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
-                        )
-                        Box(
+                        )                        Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(horizontal = 10.dp)
@@ -466,16 +465,21 @@ fun FullScreenMediaPlayer(
                                     color = if (isBarFocused) Color(0xFF00D2FF) else Color.Transparent,
                                     shape = RoundedCornerShape(8.dp)
                                 )
-                                                                .focusRequester(timelineFocus)
+                                .focusRequester(timelineFocus)
                                 .onFocusChanged { isBarFocused = it.isFocused }
                                 .onPreviewKeyEvent { keyEvent ->
                                     if (keyEvent.type == KeyEventType.KeyDown) {
                                         val now = System.currentTimeMillis()
-                                        // Tek basışta 10 sn, basılı tutuluyorsa 30 sn adımla 0 - 3 saat arasını akıcı tara
                                         val stepMs = if (now - lastKeyStepTime < 250L) 30_000L else 10_000L
                                         lastKeyStepTime = now
 
-                                                                                when (keyEvent.key) {
+                                        when (keyEvent.key) {
+                                            Key.DirectionDown -> {
+                                                // Aşağı basıldığında Slider'dan çıkıp doğrudan alttaki butonlara in
+                                                touchOsd()
+                                                try { playPauseFocus.requestFocus() } catch (_: Exception) {}
+                                                true
+                                            }
                                             Key.DirectionRight, Key.MediaFastForward -> {
                                                 val target = (exoPlayer.currentPosition + stepMs)
                                                     .coerceIn(0L, totalDurationMs)
@@ -507,7 +511,7 @@ fun FullScreenMediaPlayer(
                                     scrubPosMs = newVal.toLong().coerceIn(0L, totalDurationMs)
                                     touchOsd()
                                 },
-                                                                onValueChangeFinished = {
+                                onValueChangeFinished = {
                                     val finalTarget = scrubPosMs.coerceIn(0L, totalDurationMs)
                                     isDragging = false
                                     performSeek(finalTarget, totalDurationMs)
@@ -518,7 +522,10 @@ fun FullScreenMediaPlayer(
                                     activeTrackColor = Color(0xFF00D2FF),
                                     inactiveTrackColor = Color(0xFF334155)
                                 ),
-                                modifier = Modifier.fillMaxWidth()
+                                // Slider'ın kendi başına kumanda odağını çalmasını engelliyoruz; kontrol dış Box'ta
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusProperties { canFocus = false }
                             )
                         }
                         Text(
@@ -531,11 +538,25 @@ fun FullScreenMediaPlayer(
                     Spacer(modifier = Modifier.height(6.dp))
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
+                // Dikey ve yatay ekranda taşma yapmadan tüm butonlara kumanda ile erişim sağlayan satır
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                // Yukarı basıldığında tekrar Slider'a dön
+                                touchOsd()
+                                try { timelineFocus.requestFocus() } catch (_: Exception) {}
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+  
                     if (isLiveTv && !isCatchup) {
                         OsdButton("▲ K+", onClick = { onChannelUp(); touchOsd() })
                         OsdButton("▼ K-", onClick = { onChannelDown(); touchOsd() })
