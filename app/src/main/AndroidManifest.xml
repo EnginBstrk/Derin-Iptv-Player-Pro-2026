@@ -19,6 +19,8 @@
         android:banner="@drawable/ic_dbpro_banner"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
+        android:hardwareAccelerated="true"
+        android:largeHeap="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
