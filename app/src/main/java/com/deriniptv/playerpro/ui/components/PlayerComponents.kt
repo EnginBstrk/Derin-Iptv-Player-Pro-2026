@@ -59,25 +59,43 @@ fun buildConfiguredExoPlayer(context: Context, prefs: SharedPreferences): ExoPla
         else -> listOf(12_000, 30_000, 2_000, 4_000)
     }
 
+    // Mi Stick (1 GB RAM) için yüksek çözünürlüklü 4K/QHD yayınlarda RAM taşmasını önleyen 24 MB sınırı
     val loadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(minBuf, maxBuf, playBuf, rebuf)
+        .setTargetBufferBytes(24 * 1024 * 1024)
         .setPrioritizeTimeOverSizeThresholds(true)
         .build()
 
+    // Donanım (Amlogic) + Yazılım çözücü yedeklemesi (Android 9 HEVC/4K siyah ekran koruması)
     val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(context)
         .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         .setEnableDecoderFallback(true)
 
     val player = ExoPlayer.Builder(context, renderersFactory)
         .setLoadControl(loadControl)
+        .setAudioAttributes(
+            androidx.media3.common.AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build(),
+            true
+        )
+        .setHandleAudioBecomingNoisy(true)
         .build()
 
+    // 4K (3840x2160), QHD (2560x1440), FHD ve HD akışların tamamını açıp donanım sınırını esnetme
+    val paramsBuilder = player.trackSelectionParameters.buildUpon()
     if (prefs.getBoolean("data_saver", false)) {
-        player.trackSelectionParameters = player.trackSelectionParameters
-            .buildUpon()
-            .setMaxVideoSize(1280, 720)
-            .build()
+        paramsBuilder.setMaxVideoSize(1280, 720)
+    } else {
+        paramsBuilder
+            .setMaxVideoSize(3840, 2160)
+            .setMaxVideoFrameRate(60)
+            .setExceedVideoConstraintsIfNecessary(true)
+            .setExceedRendererCapabilitiesIfNecessary(true)
+            .setForceHighestSupportedBitrate(false)
     }
+    player.trackSelectionParameters = paramsBuilder.build()
 
     return player
 }
