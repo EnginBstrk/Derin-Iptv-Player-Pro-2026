@@ -1042,7 +1042,7 @@ private fun LandscapeLiveTvBody(
             }
         }
 
-        Column(
+               Column(
             modifier = Modifier
                 .weight(0.44f)
                 .fillMaxHeight()
