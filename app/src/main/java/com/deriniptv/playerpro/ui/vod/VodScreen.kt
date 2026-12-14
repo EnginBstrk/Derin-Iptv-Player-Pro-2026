@@ -75,7 +75,6 @@ fun VodScreen(
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     val scope = rememberCoroutineScope()
 
-    // Filmler ve Diziler için ayrı "Son İzlenenler" hafıza anahtarı
     val isSeriesSection = title.contains("Dizi", ignoreCase = true)
     val recentPrefKey = if (isSeriesSection) "recent_series_ids" else "recent_movie_ids"
 
@@ -92,15 +91,14 @@ fun VodScreen(
         prefs.edit().putString(recentPrefKey, updated.joinToString(",")).apply()
     }
 
-    // Kategori listesinin en başına "🕒 Son İzlenenler" sekmesini ekle
     val effectiveCategories = remember(categories) {
-        if (categories.isEmpty()) {
+        val cleaned = categories.filter { it.id != "RECENT" }
+        if (cleaned.isEmpty()) {
             listOf(
                 CategoryItem(id = "RECENT", name = "🕒 Son İzlenenler"),
                 CategoryItem(id = "ALL", name = "Tümü")
             )
         } else {
-            val cleaned = categories.filter { it.id != "RECENT" }
             listOf(CategoryItem(id = "RECENT", name = "🕒 Son İzlenenler")) + cleaned
         }
     }
@@ -174,7 +172,7 @@ fun VodScreen(
         onDispose { exoPlayer.release() }
     }
 
-    BackHandler {
+       BackHandler {
         when {
             showRightDrawer -> showRightDrawer = false
             playingUrl != null -> {
@@ -265,100 +263,110 @@ fun VodScreen(
                 }
 
                 Row(modifier = Modifier.fillMaxSize()) {
-                                       if (categories.isNotEmpty()) {
-                        LazyColumn(
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(if (isPortrait) 0.34f else 0.24f)
+                            .fillMaxHeight()
+                            .background(SidebarDarkBlue, RoundedCornerShape(10.dp))
+                            .padding(6.dp)
+                    ) {
+                        items(effectiveCategories) { cat ->
+                            var isFocused by remember { mutableStateOf(false) }
+                            val isSelected = selectedCategoryId == cat.id
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 3.dp)
+                                    .background(
+                                        when {
+                                            isFocused -> AquaAccent.copy(alpha = 0.25f)
+                                            isSelected -> Color(0xFF1E3A8A)
+                                            else -> Color.Transparent
+                                        },
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .border(
+                                        if (isFocused) 1.5.dp else 0.dp,
+                                        if (isFocused) AquaAccent else Color.Transparent,
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .onFocusChanged { isFocused = it.isFocused }
+                                    .focusable()
+                                    .clickable { selectedCategoryId = cat.id }
+                                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = cat.name,
+                                    color = if (isSelected || isFocused) Color.White else TextSecondary,
+                                    fontSize = 13.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    val gridWeight = if (isPortrait) 0.66f else 0.76f
+
+                    if (selectedCategoryId == "RECENT" && filteredItems.isEmpty()) {
+                        Box(
                             modifier = Modifier
-                                .weight(if (isPortrait) 0.34f else 0.24f)
-                                .fillMaxHeight()
-                                .background(SidebarDarkBlue, RoundedCornerShape(10.dp))
-                                .padding(6.dp)
+                                .weight(gridWeight)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.Center
                         ) {
-                            items(categories) { cat ->
+                            Text(
+                                text = "Henüz izlenen içerik yok.",
+                                color = TextSecondary,
+                                fontSize = 15.sp
+                            )
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(if (isPortrait) 2 else 4),
+                            modifier = Modifier
+                                .weight(gridWeight)
+                                .fillMaxHeight(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(filteredItems.take(500)) { item ->
                                 var isFocused by remember { mutableStateOf(false) }
-                                val isSelected = selectedCategoryId == cat.id
-                                Box(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 3.dp)
-                                        .background(
-                                            when {
-                                                isFocused -> AquaAccent.copy(alpha = 0.25f)
-                                                isSelected -> Color(0xFF1E3A8A)
-                                                else -> Color.Transparent
-                                            },
-                                            RoundedCornerShape(8.dp)
-                                        )
+                                        .background(CardDarkBlue, RoundedCornerShape(10.dp))
                                         .border(
-                                            if (isFocused) 1.5.dp else 0.dp,
-                                            if (isFocused) AquaAccent else Color.Transparent,
-                                            RoundedCornerShape(8.dp)
+                                            if (isFocused) 2.dp else 1.dp,
+                                            if (isFocused) AquaAccent else Color(0xFF1E293B),
+                                            RoundedCornerShape(10.dp)
                                         )
                                         .onFocusChanged { isFocused = it.isFocused }
                                         .focusable()
-                                        .clickable { selectedCategoryId = cat.id }
-                                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                                        .clickable { openVodOrSeries(item) }
+                                        .padding(6.dp)
                                 ) {
+                                    AsyncImage(
+                                        model = item.posterUrl,
+                                        contentDescription = item.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(145.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFF090D16))
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = cat.name,
-                                        color = if (isSelected || isFocused) Color.White else TextSecondary,
+                                        text = item.title,
+                                        color = Color.White,
                                         fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                    }
-                    val gridWeight = if (categories.isNotEmpty()) {
-                        if (isPortrait) 0.66f else 0.76f
-                    } else {
-                        1f
-                    }
-
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(if (isPortrait) 2 else 4),
-                        modifier = Modifier
-                            .weight(gridWeight)
-                            .fillMaxHeight(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(filteredItems.take(500)) { item ->
-                            var isFocused by remember { mutableStateOf(false) }
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(CardDarkBlue, RoundedCornerShape(10.dp))
-                                    .border(
-                                        if (isFocused) 2.dp else 1.dp,
-                                        if (isFocused) AquaAccent else Color(0xFF1E293B),
-                                        RoundedCornerShape(10.dp)
-                                    )
-                                    .onFocusChanged { isFocused = it.isFocused }
-                                    .focusable()
-                                    .clickable { openVodOrSeries(item) }
-                                    .padding(6.dp)
-                            ) {
-                                AsyncImage(
-                                    model = item.posterUrl,
-                                    contentDescription = item.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(145.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFF090D16))
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = item.title,
-                                    color = Color.White,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             }
                         }
                     }
@@ -366,7 +374,7 @@ fun VodScreen(
             }
         }
 
-        if (selectedSeriesForEpisodes != null && playingUrl == null) {
+               if (selectedSeriesForEpisodes != null && playingUrl == null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -433,12 +441,16 @@ fun VodScreen(
                                             .onFocusChanged { isFocused = it.isFocused }
                                             .focusable()
                                             .clickable {
+                                                selectedSeriesForEpisodes?.let { seriesItem ->
+                                                    recordRecentlyWatched(seriesItem.id)
+                                                }
                                                 var cleanUrl = serverUrl.trim()
                                                 if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
                                                     cleanUrl = "http://$cleanUrl"
                                                 }
                                                 val baseUrl = cleanUrl.trimEnd('/')
                                                 playingTitle = "${selectedSeriesForEpisodes?.title} - ${ep.title}"
+                                                playingContentId = "series_${ep.id}"
                                                 playingUrl = "$baseUrl/series/$username/$password/${ep.id}.${ep.extension}"
                                             }
                                             .padding(12.dp),
