@@ -995,6 +995,57 @@ private fun LandscapeLiveTvBody(
             }
         }
 
+                   Column(
+            modifier = Modifier
+                .weight(0.44f)
+                .fillMaxHeight()
+                .background(SidebarDarkBlue, RoundedCornerShape(12.dp))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            var previewFocused by remember { mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .focusRequester(previewColumnFocus)
+                    .fillMaxWidth()
+                    .weight(0.62f)
+                    .background(Color.Black, RoundedCornerShape(10.dp))
+                    .border(if (previewFocused) 2.dp else 1.5.dp, AquaAccent, RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(10.dp))
+                    .onFocusChanged {
+                        previewFocused = it.isFocused
+                        if (it.isFocused) onColumnFocused(3)
+                    }
+                    .onKeyEvent { keyEvent ->
+                        if (keyEvent.type == KeyEventType.KeyDown &&
+                            (keyEvent.key == Key.DirectionCenter || keyEvent.key == Key.Enter)
+                        ) {
+                            onToggleFullscreen()
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    .focusable()
+                    .clickable { onToggleFullscreen() }
+            ) {
+                AndroidView(
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            player = exoPlayer
+                            useController = false
+                            setShutterBackgroundColor(android.graphics.Color.BLACK)
+                            (videoSurfaceView as? android.view.SurfaceView)?.setZOrderMediaOverlay(true)
+                        }
+                    },
+                    update = { view ->
+                        view.player = exoPlayer
+                        view.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1036,7 +1087,7 @@ private fun LandscapeLiveTvBody(
                             .background(if (favFocused) AquaAccent.copy(alpha = 0.3f) else SidebarDarkBlue, RoundedCornerShape(8.dp))
                             .border(1.dp, if (favFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
                             .onFocusChanged { favFocused = it.isFocused }
-                               .focusable()
+                            .focusable()
                             .clickable { onToggleFavorite() }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
@@ -1051,6 +1102,7 @@ private fun LandscapeLiveTvBody(
             }
         }
     }
+}
 
 @Composable
 private fun CatchupOverlayDialog(
