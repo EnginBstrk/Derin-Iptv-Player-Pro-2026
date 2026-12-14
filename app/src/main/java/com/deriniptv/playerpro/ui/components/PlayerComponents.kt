@@ -602,8 +602,6 @@ fun FullScreenMediaPlayer(
                     }
                 }
             }
-        }
-    }
 
         if (activeDialog != null) {
             TrackSelectionDialog(
