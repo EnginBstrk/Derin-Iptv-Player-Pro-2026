@@ -97,27 +97,13 @@ class MainActivity : ComponentActivity() {
             }
 
             // Ayarlardan gizlenen grupları anlık olarak oku ve listelerden filtrele
-            val hiddenGroupIds = remember(currentScreen) {
-                prefs.getStringSet("hidden_group_ids", emptySet()) ?: emptySet()
-            }
-            val visibleLiveCategories = remember(liveCategories, hiddenGroupIds) {
-                liveCategories.filter { !hiddenGroupIds.contains("LIVE_${it.id}") }
-            }
-            val visibleLiveChannels = remember(liveChannels, hiddenGroupIds) {
-                liveChannels.filter { !hiddenGroupIds.contains("LIVE_${it.categoryId}") }
-            }
-            val visibleVodCategories = remember(vodCategories, hiddenGroupIds) {
-                vodCategories.filter { !hiddenGroupIds.contains("VOD_${it.id}") }
-            }
-            val visibleMovies = remember(movies, hiddenGroupIds) {
-                movies.filter { !hiddenGroupIds.contains("VOD_${it.categoryId}") }
-            }
-            val visibleSeriesCategories = remember(seriesCategories, hiddenGroupIds) {
-                seriesCategories.filter { !hiddenGroupIds.contains("SERIES_${it.id}") }
-            }
-            val visibleSeries = remember(series, hiddenGroupIds) {
-                series.filter { !hiddenGroupIds.contains("SERIES_${it.categoryId}") }
-            }
+                        val hiddenGroupIds = HashSet(prefs.getStringSet("hidden_group_ids", emptySet()) ?: emptySet())
+            val visibleLiveCategories = liveCategories.filter { !hiddenGroupIds.contains("LIVE_${it.id}") }
+            val visibleLiveChannels = liveChannels.filter { !hiddenGroupIds.contains("LIVE_${it.categoryId}") }
+            val visibleVodCategories = vodCategories.filter { !hiddenGroupIds.contains("VOD_${it.id}") }
+            val visibleMovies = movies.filter { !hiddenGroupIds.contains("VOD_${it.categoryId}") }
+            val visibleSeriesCategories = seriesCategories.filter { !hiddenGroupIds.contains("SERIES_${it.id}") }
+            val visibleSeries = series.filter { !hiddenGroupIds.contains("SERIES_${it.categoryId}") }
 
             Box(modifier = Modifier.fillMaxSize()) {
                 when (currentScreen) {
