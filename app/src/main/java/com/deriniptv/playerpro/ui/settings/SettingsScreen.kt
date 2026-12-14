@@ -110,6 +110,7 @@ fun SettingsScreen(
                 SettingOption("channel_numbers", "Kanal listesinde numaralar", "Her kanal adının önündeki numara", isToggle = true)
             ),
             "Kanallar" to listOf(
+                SettingOption("hide_groups", "Grupları gizle", "İstemediğiniz kanal, film veya dizi gruplarını gizleyin", choices = listOf("Yönet >"), defaultValue = "Yönet >"),
                 SettingOption("sort_channels", "Kanalları sırala", "Sağlayıcı sırası, kanal numarası veya A'dan Z'ye", choices = listOf("Kanal numarası", "Sağlayıcı sırası", "A'dan Z'ye"), defaultValue = "Kanal numarası"),
                 SettingOption("hide_empty", "Boş grupları gizle", "İçinde kanal bulunmayan grupları gizle", isToggle = true)
             ),
@@ -225,7 +226,9 @@ fun SettingsScreen(
                             .focusable()
                             .clickable {
                                 when {
+                                                                    when {
                                     opt.key == "edit_login" -> onEditLogin()
+                                    opt.key == "hide_groups" -> showHideGroupsDialog = true
                                     opt.key == "backup" -> {
                                         currentChoice = "Yedeklendi ✓"
                                         prefs.edit().putString(opt.key, currentChoice).apply()
