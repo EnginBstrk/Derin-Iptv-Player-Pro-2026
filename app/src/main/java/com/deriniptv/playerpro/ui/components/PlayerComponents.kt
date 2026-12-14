@@ -91,7 +91,6 @@ fun buildConfiguredExoPlayer(context: Context, prefs: SharedPreferences): ExoPla
         paramsBuilder
             .setMaxVideoSize(3840, 2160)
             .setMaxVideoFrameRate(60)
-            .setExceedRendererCapabilitiesIfNecessary(true)
             .setForceHighestSupportedBitrate(false)
     }
     player.trackSelectionParameters = paramsBuilder.build()
@@ -615,6 +614,7 @@ fun FullScreenMediaPlayer(
         }
     }
 } 
+}
 
 @Composable
 private fun OsdButton(
