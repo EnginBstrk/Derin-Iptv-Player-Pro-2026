@@ -592,7 +592,6 @@ private val LeftNavTabs = listOf(
     NavTabItem("MOVIES", "Film", Icons.Default.Movie),
     NavTabItem("SERIES", "Dizi", Icons.Default.VideoLibrary),
     NavTabItem("CATCHUP", "Catch-Up", Icons.Default.History),
-    NavTabItem("FAVORITES", "Favoriler", Icons.Default.Star),
     NavTabItem("SETTINGS", "Ayarlar", Icons.Default.Settings)
 )
 
