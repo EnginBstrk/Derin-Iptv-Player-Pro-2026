@@ -56,22 +56,52 @@ fun buildConfiguredExoPlayer(context: Context, prefs: SharedPreferences): ExoPla
         "Normal (15 sn)" -> listOf(15_000, 35_000, 2_500, 5_000)
         "Yüksek (30 sn)" -> listOf(30_000, 60_000, 4_000, 8_000)
         "Maksimum (50 sn)" -> listOf(50_000, 90_000, 5_000, 10_000)
-        else -> listOf(12_000, 30_000, 2_000, 4_000)
+        // İSS daraltmasına karşı varsayılan tamponu biraz daha dayanıklı tutuyoruz
+        else -> listOf(18_000, 45_000, 2_500, 5_000)
     }
 
-    // Mi Stick (1 GB RAM) için yüksek çözünürlüklü 4K/QHD yayınlarda RAM taşmasını önleyen 24 MB sınırı
+    // 1. Mi Stick 1 GB RAM korumalı ve dalgalanmaya dayanıklı tampon (Buffer)
     val loadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(minBuf, maxBuf, playBuf, rebuf)
         .setTargetBufferBytes(24 * 1024 * 1024)
         .setPrioritizeTimeOverSizeThresholds(true)
         .build()
 
-    // Donanım (Amlogic) + Yazılım çözücü yedeklemesi (Android 9 HEVC/4K siyah ekran koruması)
+    // 2. İSS Bant Daraltmasına Karşı HTTP Veri Kaynağı (Keep-Alive, Redirect & Yüksek Zaman Aşımı)
+    val customHeaders = mapOf(
+        "Connection" to "keep-alive",
+        "Accept" to "*/*",
+        "Accept-Encoding" to "identity", // Sıkıştırma kaynaklı gecikmeyi ve paket bozulmasını önler
+        "Icy-MetaData" to "1"
+    )
+    val httpDataSourceFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+        .setUserAgent("Mozilla/5.0 (Linux; Android 9; MiTV-MOOQ0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+        .setConnectTimeoutMs(20_000) // Yavaş bağlantıda 20 sn bekle
+        .setReadTimeoutMs(20_000)    // Paket daraltmasında 20 sn boyunca kopma
+        .setAllowCrossProtocolRedirects(true) // HTTP <-> HTTPS yönlendirmelerine izin ver
+        .setDefaultRequestProperties(customHeaders)
+
+    // 3. Daraltma Anında Kopmayı Önleyen 6 Kademeli Otomatik Tekrar Deneme Politikası
+    val resilientLoadErrorPolicy = object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(6) {
+        override fun getRetryDelayMsFor(
+            loadErrorInfo: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo
+        ): Long {
+            // 1. denemede 500ms, sonra 1sn, 2sn... şeklinde hızlı toparlanma
+            return (loadErrorInfo.errorCount * 600L).coerceAtMost(4_000L)
+        }
+    }
+
+    val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context)
+        .setDataSourceFactory(httpDataSourceFactory)
+        .setLoadErrorHandlingPolicy(resilientLoadErrorPolicy)
+
+    // 4. Donanım + Yazılım Çözücü Desteği
     val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(context)
         .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         .setEnableDecoderFallback(true)
 
     val player = ExoPlayer.Builder(context, renderersFactory)
+        .setMediaSourceFactory(mediaSourceFactory)
         .setLoadControl(loadControl)
         .setAudioAttributes(
             androidx.media3.common.AudioAttributes.Builder()
@@ -83,7 +113,7 @@ fun buildConfiguredExoPlayer(context: Context, prefs: SharedPreferences): ExoPla
         .setHandleAudioBecomingNoisy(true)
         .build()
 
-    // 4K (3840x2160), QHD (2560x1440), FHD ve HD akışların tamamını açıp donanım sınırını esnetme
+    // 5. Bant Daraltmasında En Akıcı Bitrate'i Seçme (Adaptif Akış Optimizasyonu)
     val paramsBuilder = player.trackSelectionParameters.buildUpon()
     if (prefs.getBoolean("data_saver", false)) {
         paramsBuilder.setMaxVideoSize(1280, 720)
@@ -91,7 +121,7 @@ fun buildConfiguredExoPlayer(context: Context, prefs: SharedPreferences): ExoPla
         paramsBuilder
             .setMaxVideoSize(3840, 2160)
             .setMaxVideoFrameRate(60)
-            .setForceHighestSupportedBitrate(false)
+            .setForceHighestSupportedBitrate(false) // Daraltma anında en ağır akışa zorlayıp dondurmak yerine bant genişliğine uyum sağla
     }
     player.trackSelectionParameters = paramsBuilder.build()
 
