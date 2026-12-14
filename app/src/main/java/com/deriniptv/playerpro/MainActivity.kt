@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
             }
 
             // Ayarlardan gizlenen grupları anlık olarak oku ve listelerden filtrele
-                        val hiddenGroupIds = HashSet(prefs.getStringSet("hidden_group_ids", emptySet()) ?: emptySet())
+                                   val hiddenGroupIds = HashSet(prefs.getStringSet("hidden_group_ids", emptySet()) ?: emptySet())
             val visibleLiveCategories = liveCategories.filter { !hiddenGroupIds.contains("LIVE_${it.id}") }
             val visibleLiveChannels = liveChannels.filter { !hiddenGroupIds.contains("LIVE_${it.categoryId}") }
             val visibleVodCategories = vodCategories.filter { !hiddenGroupIds.contains("VOD_${it.id}") }
@@ -188,9 +188,12 @@ class MainActivity : ComponentActivity() {
                             onBack = { currentScreen = "HOME" }
                         )
                     }
-                                        "SETTINGS" -> {
+                                                        "SETTINGS" -> {
                         BackHandler { currentScreen = "LIVE_TV" }
                         SettingsScreen(
+                            liveCategories = liveCategories,
+                            vodCategories = vodCategories,
+                            seriesCategories = seriesCategories,
                             onEditLogin = { currentScreen = "LOGIN" },
                             onBack = { currentScreen = "LIVE_TV" }
                         )
