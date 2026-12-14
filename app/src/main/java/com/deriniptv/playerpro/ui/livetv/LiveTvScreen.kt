@@ -1043,81 +1043,150 @@ private fun CatchupOverlayDialog(
     onClose: () -> Unit
 ) {
     val firstItemFocus = remember { FocusRequester() }
+    val closeBtnFocus = remember { FocusRequester() }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
 
-    LaunchedEffect(isLoading, programs) {
-        if (!isLoading && programs.isNotEmpty()) {
-            delay(100)
-            try { firstItemFocus.requestFocus() } catch (_: Exception) {}
-        }
+    // Kumandadan Geri (Back) tuşuna basıldığında sadece bu pencereyi kapat
+    BackHandler {
+        onClose()
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xD9000000)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(if (isPortrait) 0.92f else 0.58f)
-                .fillMaxHeight(0.82f)
-                .background(CardDarkBlue, RoundedCornerShape(16.dp))
-                .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
-                .padding(16.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "⏪ $channelName - Geçmiş Yayınlar",
-                    color = AquaAccent,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                var closeFocused by remember { mutableStateOf(false) }
-                Box(
-                    modifier = Modifier
-                        .background(if (closeFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(6.dp))
-                        .border(1.dp, if (closeFocused) Color.White else Color.Transparent, RoundedCornerShape(6.dp))
-                        .onFocusChanged { closeFocused = it.isFocused }
-                        .focusable()
-                        .clickable { onClose() }
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text("✕ Kapat", color = if (closeFocused) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                }
+    LaunchedEffect(isLoading, programs) {
+        delay(150)
+        try {
+            if (!isLoading && programs.isNotEmpty()) {
+                firstItemFocus.requestFocus()
+            } else {
+                closeBtnFocus.requestFocus()
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            when {
-                isLoading -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = AquaAccent)
+        } catch (_: Exception) {}
+    }
+
+    // Dialog kullanarak odağı (focus) arka plandaki kanal listesinden tamamen izole ediyoruz
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xD9000000)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth(if (isPortrait) 0.92f else 0.62f)
+                    .fillMaxHeight(0.84f)
+                    .background(CardDarkBlue, RoundedCornerShape(16.dp))
+                    .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "⏪ $channelName - Geçmiş Yayınlar",
+                        color = AquaAccent,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    var closeFocused by remember { mutableStateOf(false) }
+                    Box(
+                        modifier = Modifier
+                            .focusRequester(closeBtnFocus)
+                            .background(if (closeFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(6.dp))
+                            .border(1.5.dp, if (closeFocused) Color.White else Color.Transparent, RoundedCornerShape(6.dp))
+                            .onFocusChanged { closeFocused = it.isFocused }
+                            .focusable()
+                            .clickable { onClose() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "✕ Kapat",
+                            color = if (closeFocused) Color.Black else Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
-                programs.isEmpty() -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Bu kanal için geçmiş yayın bulunamadı.", color = TextSecondary, fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(12.dp))
+                when {
+                    isLoading -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AquaAccent)
+                        }
                     }
-                }
-                else -> {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(programs.size) { index ->
-                            val prog = programs[index]
-                            var isFocused by remember { mutableStateOf(false) }
-                            val focusMod = if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier
-                            Row(
-                                modifier = focusMod
-                                    .fillMaxWidth()
-                                    .background(if (isFocused) Color(0xFF1E3A8A) else SidebarDarkBlue, RoundedCornerShape(8.dp))
-                                    .border(1.5.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
-                                    .onFocusChanged { isFocused = it.isFocused }
-                                    .focusable()
-                                    .clickable { onPlay(prog) }
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(prog.startFormatted, color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(95.dp))
-                                Text(prog.title, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("▶ İzle", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    programs.isEmpty() -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Bu kanal için geçmiş yayın bulunamadı.", color = TextSecondary, fontSize = 14.sp)
+                        }
+                    }
+                    else -> {
+                        LazyColumn(
+                            state = listState,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            itemsIndexed(programs) { index, prog ->
+                                var isFocused by remember { mutableStateOf(false) }
+                                val focusMod = if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier
+                                Row(
+                                    modifier = focusMod
+                                        .fillMaxWidth()
+                                        .background(
+                                            if (isFocused) Color(0xFF1E3A8A) else SidebarDarkBlue,
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .border(
+                                            1.5.dp,
+                                            if (isFocused) AquaAccent else Color.Transparent,
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .onFocusChanged {
+                                            isFocused = it.isFocused
+                                            if (it.isFocused) {
+                                                coroutineScope.launch {
+                                                    listState.animateScrollToItem(index)
+                                                }
+                                            }
+                                        }
+                                        .onKeyEvent { keyEvent ->
+                                            if (keyEvent.type == KeyEventType.KeyDown &&
+                                                (keyEvent.key == Key.DirectionCenter || keyEvent.key == Key.Enter)
+                                            ) {
+                                                onPlay(prog)
+                                                true
+                                            } else {
+                                                false
+                                            }
+                                        }
+                                        .focusable()
+                                        .clickable { onPlay(prog) }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = prog.startFormatted,
+                                        color = AquaAccent,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.width(105.dp)
+                                    )
+                                    Text(
+                                        text = prog.title,
+                                        color = Color.White,
+                                        fontSize = 14.sp,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "▶ İzle",
+                                        color = AquaAccent,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
