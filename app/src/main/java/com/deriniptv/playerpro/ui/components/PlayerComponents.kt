@@ -636,9 +636,18 @@ private fun OsdButton(
                 },
                 RoundedCornerShape(8.dp)
             )
-
             .border(1.5.dp, if (isFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(8.dp))
             .onFocusChanged { isFocused = it.isFocused }
+            .onKeyEvent { keyEvent ->
+                if (keyEvent.type == KeyEventType.KeyDown &&
+                    (keyEvent.key == Key.DirectionCenter || keyEvent.key == Key.Enter)
+                ) {
+                    onClick()
+                    true
+                } else {
+                    false
+                }
+            }
             .focusable()
             .clickable { onClick() }
             .padding(horizontal = 10.dp, vertical = 6.dp)
