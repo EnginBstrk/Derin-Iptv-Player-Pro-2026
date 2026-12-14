@@ -1050,8 +1050,6 @@ private fun LandscapeLiveTvBody(
                 }
             }
         }
-    }
-}
 
 @Composable
 private fun CatchupOverlayDialog(
