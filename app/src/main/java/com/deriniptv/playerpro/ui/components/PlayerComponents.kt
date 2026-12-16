@@ -373,7 +373,7 @@ fun FullScreenMediaPlayer(
                         }
                         Key.DirectionLeft -> {
                             if (!showControls && (!isLiveTv || isCatchup)) {
-                                val basePos = if (isCatchup) currentPos else exoPlayer.currentPosition
+                                val basePos = if (isCatchup) currentPos else currentPos
                                 performSeek((basePos - 15_000L).coerceAtLeast(0L), maxDur)
                                 true
                             } else if (!showControls && hasCatchupSupport) {
@@ -387,7 +387,7 @@ fun FullScreenMediaPlayer(
                         }
                         Key.DirectionRight -> {
                             if (!showControls && (!isLiveTv || isCatchup)) {
-                                val basePos = if (isCatchup) currentPos else exoPlayer.currentPosition
+                                val basePos = if (isCatchup) currentPos else currentPos
                                 performSeek((basePos + 15_000L).coerceIn(0L, maxDur), maxDur)
                                 true
                             } else if (!showControls && isCatchup) {
@@ -418,7 +418,6 @@ fun FullScreenMediaPlayer(
                     false
                 }
             }
-            
             .clickable(enabled = activeDialog == null) { showControls = !showControls }
     ) {
         AndroidView(
@@ -466,7 +465,7 @@ fun FullScreenMediaPlayer(
                 val effectiveDuration = when {
                     duration > 0L -> duration
                     catchupDurationMs > 0L -> catchupDurationMs
-                    isCatchup || !isLiveTv -> 3 * 60 * 60_000L // 0 - 3 saat tam aralık (10.800.000 ms)
+                    isCatchup || !isLiveTv -> 3 * 60 * 60_000L
                     else -> 0L
                 }
 
@@ -494,8 +493,8 @@ fun FullScreenMediaPlayer(
                             color = if (isDragging || isBarFocused) Color(0xFF00D2FF) else Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
-                        )                                                
-                      
+                        )
+
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -520,15 +519,15 @@ fun FullScreenMediaPlayer(
                                                 true
                                             }
                                             Key.DirectionRight, Key.MediaFastForward -> {
-                                                val target = (exoPlayer.currentPosition + stepMs)
-                                                    .coerceIn(0L, totalDurationMs)
+                                                val basePos = if (isCatchup) currentPos else exoPlayer.currentPosition
+                                                val target = (basePos + stepMs).coerceIn(0L, totalDurationMs)
                                                 scrubPosMs = target
                                                 performSeek(target, totalDurationMs)
                                                 true
                                             }
                                             Key.DirectionLeft, Key.MediaRewind -> {
-                                                val target = (exoPlayer.currentPosition - stepMs)
-                                                    .coerceIn(0L, totalDurationMs)
+                                                val basePos = if (isCatchup) currentPos else exoPlayer.currentPosition
+                                                val target = (basePos - stepMs).coerceIn(0L, totalDurationMs)
                                                 scrubPosMs = target
                                                 performSeek(target, totalDurationMs)
                                                 true
