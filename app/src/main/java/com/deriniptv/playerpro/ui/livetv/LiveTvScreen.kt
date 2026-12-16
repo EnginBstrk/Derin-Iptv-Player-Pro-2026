@@ -530,7 +530,7 @@ fun LiveTvScreen(
                             }
                         }
                     },
-                    navColumnFocus = navColumnFocus,
+                                       navColumnFocus = navColumnFocus,
                     categoryColumnFocus = categoryColumnFocus,
                     channelColumnFocus = channelColumnFocus,
                     previewColumnFocus = previewColumnFocus,
@@ -563,13 +563,13 @@ fun LiveTvScreen(
                     nextProgramText = liveNextProgram,
                     showBadge = catchupEnabled && showCatchupBadge,
                     showChannelNumbers = showChannelNumbers,
-                                   onToggleFullscreen = {
+                    onToggleFullscreen = {
                         isFullscreen = true
                         exoPlayer.playWhenReady = true
                     }
                 )
             }
-        } 
+        }
 
         if (showCatchupPanel) {
             CatchupOverlayDialog(
@@ -582,10 +582,6 @@ fun LiveTvScreen(
         }
 
         if (showRightDrawer) {
-            ...
-        }
-    }
-}
             val drawerItems = buildList {
                 add(DrawerMenuItem.FULLSCREEN)
                 add(DrawerMenuItem.RELOAD_STREAM)
@@ -625,7 +621,7 @@ fun LiveTvScreen(
         }
     }
 }
-            
+
 private data class NavTabItem(val id: String, val label: String, val icon: ImageVector)
 
 private val LeftNavTabs = listOf(
