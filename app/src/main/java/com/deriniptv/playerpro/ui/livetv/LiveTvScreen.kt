@@ -450,12 +450,12 @@ fun LiveTvScreen(
                     hasCatchupSupport = selectedChannel?.hasCatchup == true,
                     isCatchup = activeCatchupTitle != null,
                     catchupDurationMs = activeCatchupDurationMs,
-                                       onSeekCatchup = { targetOffsetMs ->
+                                                          onSeekCatchup = { targetOffsetMs ->
                         val ch = selectedChannel
                         if (ch != null && activeCatchupStartMillis > 0L) {
                             val newStartMillis = activeCatchupStartMillis + targetOffsetMs
-                            val calcRemainingMin = (activeCatchupDurationMs - targetOffsetMs) / 60_000L
-                            val safeDurationMin = calcRemainingMin.coerceAtLeast(30L)
+                            // Sunucunun boş akış vermemesi için süreyi orijinal program süresi kadar gönderiyoruz
+                            val origDurationMin = (activeCatchupDurationMs / 60_000L).coerceAtLeast(60L)
 
                             val fmt = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US)
                             val newStartStr = fmt.format(java.util.Date(newStartMillis))
@@ -465,12 +465,14 @@ fun LiveTvScreen(
                                 cleanUrl = "http://$cleanUrl"
                             }
                             val baseUrl = cleanUrl.trimEnd('/')
-                            val seekUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/$safeDurationMin/$newStartStr/${ch.streamId}.m3u8"
+                            // Yayını ilk açan uzantı ile birebir aynı uzantıyı kullan (.ts / .m3u8)
+                            val ext = prefs.getString("catchup_format", "ts") ?: "ts"
+                            val seekUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/$origDurationMin/$newStartStr/${ch.streamId}.$ext"
 
                             scope.launch {
                                 exoPlayer.stop()
                                 exoPlayer.clearMediaItems()
-                                delay(150)
+                                delay(120)
                                 exoPlayer.setMediaItem(MediaItem.fromUri(seekUrl))
                                 exoPlayer.prepare()
                                 exoPlayer.playWhenReady = true
