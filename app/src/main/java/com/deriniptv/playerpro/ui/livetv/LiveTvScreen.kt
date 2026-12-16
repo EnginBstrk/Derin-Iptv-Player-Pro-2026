@@ -450,23 +450,31 @@ fun LiveTvScreen(
                     hasCatchupSupport = selectedChannel?.hasCatchup == true,
                     isCatchup = activeCatchupTitle != null,
                     catchupDurationMs = activeCatchupDurationMs,
-                    onSeekCatchup = { targetOffsetMs ->
+                                       onSeekCatchup = { targetOffsetMs ->
                         val ch = selectedChannel
                         if (ch != null && activeCatchupStartMillis > 0L) {
                             val newStartMillis = activeCatchupStartMillis + targetOffsetMs
-                            val remainingMin = ((activeCatchupDurationMs - targetOffsetMs) / 60_000L).coerceAtLeast(1L)
+                            val calcRemainingMin = (activeCatchupDurationMs - targetOffsetMs) / 60_000L
+                            val safeDurationMin = calcRemainingMin.coerceAtLeast(30L)
+
                             val fmt = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US)
                             val newStartStr = fmt.format(java.util.Date(newStartMillis))
 
                             var cleanUrl = serverUrl.trim()
-                            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+                            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+                                cleanUrl = "http://$cleanUrl"
+                            }
                             val baseUrl = cleanUrl.trimEnd('/')
-                            val ext = prefs.getString("catchup_format", "ts") ?: "ts"
-                            val seekUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/$remainingMin/$newStartStr/${ch.streamId}.$ext"
+                            val seekUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/$safeDurationMin/$newStartStr/${ch.streamId}.m3u8"
 
-                            exoPlayer.setMediaItem(MediaItem.fromUri(seekUrl))
-                            exoPlayer.prepare()
-                            exoPlayer.playWhenReady = true
+                            scope.launch {
+                                exoPlayer.stop()
+                                exoPlayer.clearMediaItems()
+                                delay(150)
+                                exoPlayer.setMediaItem(MediaItem.fromUri(seekUrl))
+                                exoPlayer.prepare()
+                                exoPlayer.playWhenReady = true
+                            }
                         }
                     },
                     aspectRatioMode = aspectRatioMode,
