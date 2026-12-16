@@ -152,7 +152,7 @@ fun LiveTvScreen(
         }
     }
 
-    var selectedChannel by remember { mutableStateOf(baseChannels.firstOrNull()) }
+     var selectedChannel by remember { mutableStateOf(baseChannels.firstOrNull()) }
     var isFullscreen by remember { mutableStateOf(false) }
     var showRightDrawer by remember { mutableStateOf(false) }
     var showCatchupPanel by remember { mutableStateOf(false) }
@@ -160,6 +160,7 @@ fun LiveTvScreen(
     var isLoadingCatchup by remember { mutableStateOf(false) }
     var activeCatchupTitle by remember { mutableStateOf<String?>(null) }
     var activeCatchupDurationMs by remember { mutableLongStateOf(0L) }
+    var activeCatchupStartMillis by remember { mutableLongStateOf(0L) }
     var liveTimeshiftOffsetMin by remember { mutableIntStateOf(0) }
     var liveNowProgram by remember { mutableStateOf("Canlı Yayın") }
     var liveNextProgram by remember { mutableStateOf("Sonraki Program") }
@@ -185,15 +186,36 @@ fun LiveTvScreen(
         pendingFocusColumn = null
     }
 
-    val exoPlayer = remember {
+    val bufferPref = prefs.getString("buffer", "Otomatik")
+    val reloadPref = prefs.getString("reload_sec", "10 sn")
+
+    val exoPlayer = remember(bufferPref, reloadPref) {
         buildConfiguredExoPlayer(context, prefs).apply {
             playWhenReady = true
             addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_ENDED && activeCatchupTitle != null) {
+                        val resumePos = currentPosition
+                        if (activeCatchupDurationMs > 0L && resumePos < activeCatchupDurationMs - 10_000L) {
+                            scope.launch {
+                                delay(1000)
+                                seekTo(resumePos)
+                                prepare()
+                                play()
+                            }
+                        }
+                    }
+                }
+
                 override fun onPlayerError(error: PlaybackException) {
                     if (autoReconnect) {
+                        val lastPos = currentPosition
                         scope.launch {
-                            delay(2000)
+                            delay(1500)
                             prepare()
+                            if (activeCatchupTitle != null && lastPos > 0L) {
+                                seekTo(lastPos)
+                            }
                             play()
                         }
                     }
@@ -208,6 +230,7 @@ fun LiveTvScreen(
             liveNextProgram = ch.nextProgram
             if (serverUrl.isNotBlank() && ch.streamId > 0) {
                 activeCatchupTitle = null
+                activeCatchupStartMillis = 0L
                 var cleanUrl = serverUrl.trim()
                 if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
                 val baseUrl = cleanUrl.trimEnd('/')
@@ -275,10 +298,19 @@ fun LiveTvScreen(
         if (index !in list.indices) return
         val prog = list[index]
         activeCatchupIndex = index
+
+        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US)
+        activeCatchupStartMillis = try {
+            sdf.parse(prog.timeshiftStart)?.time ?: System.currentTimeMillis()
+        } catch (_: Exception) {
+            System.currentTimeMillis()
+        }
+
         var cleanUrl = serverUrl.trim()
         if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
         val baseUrl = cleanUrl.trimEnd('/')
-        val timeshiftUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/${prog.durationMinutes}/${prog.timeshiftStart}/${ch.streamId}.ts"
+        val ext = prefs.getString("catchup_format", "ts") ?: "ts"
+        val timeshiftUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/${prog.durationMinutes}/${prog.timeshiftStart}/${ch.streamId}.$ext"
         activeCatchupTitle = "⏪ ARŞİV: ${prog.title} (${prog.startFormatted})"
         activeCatchupDurationMs = prog.durationMinutes.toLong() * 60_000L
         exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
@@ -288,11 +320,12 @@ fun LiveTvScreen(
         isFullscreen = true
     }
 
-        fun returnToLiveStream() {
+    fun returnToLiveStream() {
         val ch = selectedChannel ?: return
         activeCatchupIndex = -1
         activeCatchupTitle = null
         activeCatchupDurationMs = 0L
+        activeCatchupStartMillis = 0L
         var cleanUrl = serverUrl.trim()
         if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
         val liveUrl = "${cleanUrl.trimEnd('/')}/live/${username.trim()}/${password.trim()}/${ch.streamId}.ts"
@@ -327,19 +360,13 @@ fun LiveTvScreen(
                 val stepBack = if (activeCatchupIndex == -1) 1 else (activeCatchupIndex + 1).coerceAtMost(168)
                 activeCatchupIndex = stepBack
                 val targetMillis = System.currentTimeMillis() - (stepBack * 60 * 60_000L)
+                activeCatchupStartMillis = targetMillis
                 val timeshiftFormat = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US)
                 val displayFormat = java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault())
                 val startParam = timeshiftFormat.format(java.util.Date(targetMillis))
                 val baseUrl = cleanUrl.trimEnd('/')
-                val timeshiftUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/60/$startParam/${ch.streamId}.ts"
-                activeCatchupTitle = "⏪ ÖNCEKİ YAYIN (${displayFormat.format(java.util.Date(targetMillis))})"
-                activeCatchupDurationMs = 60 * 60_000L
-                exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
-                exoPlayer.prepare()
-                exoPlayer.playWhenReady = true
-            }
-        }
-    }
+                val ext = prefs.getString("catchup_format", "ts") ?: "ts"
+                val timeshiftUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/60/$startParam/${ch.streamId}.$ext"
 
     fun playNextCatchupProgram() {
         if (catchupPrograms.isEmpty() || activeCatchupIndex <= 0) {
@@ -405,7 +432,7 @@ fun LiveTvScreen(
             }
     ) {
         when {
-                       isFullscreen -> {
+                                  isFullscreen -> {
                 FullScreenMediaPlayer(
                     exoPlayer = exoPlayer,
                     title = selectedChannel?.name ?: "Canlı Yayın",
@@ -414,6 +441,25 @@ fun LiveTvScreen(
                     hasCatchupSupport = selectedChannel?.hasCatchup == true,
                     isCatchup = activeCatchupTitle != null,
                     catchupDurationMs = activeCatchupDurationMs,
+                    onSeekCatchup = { targetOffsetMs ->
+                        val ch = selectedChannel
+                        if (ch != null && activeCatchupStartMillis > 0L) {
+                            val newStartMillis = activeCatchupStartMillis + targetOffsetMs
+                            val remainingMin = ((activeCatchupDurationMs - targetOffsetMs) / 60_000L).coerceAtLeast(1L)
+                            val fmt = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US)
+                            val newStartStr = fmt.format(java.util.Date(newStartMillis))
+
+                            var cleanUrl = serverUrl.trim()
+                            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+                            val baseUrl = cleanUrl.trimEnd('/')
+                            val ext = prefs.getString("catchup_format", "ts") ?: "ts"
+                            val seekUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/$remainingMin/$newStartStr/${ch.streamId}.$ext"
+
+                            exoPlayer.setMediaItem(MediaItem.fromUri(seekUrl))
+                            exoPlayer.prepare()
+                            exoPlayer.playWhenReady = true
+                        }
+                    },
                     aspectRatioMode = aspectRatioMode,
                     onChannelUp = { switchChannel(-1) },
                     onChannelDown = { switchChannel(1) },
@@ -427,6 +473,7 @@ fun LiveTvScreen(
                     onOpenMenu = { showRightDrawer = true },
                     onExitFullscreen = {
                         isFullscreen = false
+                        exoPlayer.playWhenReady = true
                         focusColumn(2)
                     }
                 )
