@@ -741,26 +741,27 @@ private fun PortraitLiveTvBody(
                 .clickable { onToggleFullscreen() }
         ) {
             AndroidView(
-    factory = { ctx ->
-        PlayerView(ctx).apply {
-            useController = false
-            keepScreenOn = true
-            player = exoPlayer
-        }
-    },
-    update = { view ->
-        if (view.player != exoPlayer) {
-            view.player = exoPlayer
-        }
-        exoPlayer.volume = 1f
-        if (exoPlayer.playbackState == Player.STATE_IDLE) {
-            exoPlayer.prepare()
-        }
-        exoPlayer.playWhenReady = true
-    },
-    modifier = Modifier
-        .fillMaxWidth()
-        .height(if (isPortrait) 200.dp else 220.dp)
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        useController = false
+                        keepScreenOn = true
+                        player = exoPlayer
+                    }
+                },
+                update = { view ->
+                    if (view.player != exoPlayer) {
+                        view.player = exoPlayer
+                    }
+                    exoPlayer.volume = 1f
+                    if (exoPlayer.playbackState == Player.STATE_IDLE) {
+                        exoPlayer.prepare()
+                    }
+                    exoPlayer.playWhenReady = true
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (isPortrait) 200.dp else 220.dp)
+            )
         }
         Spacer(modifier = Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -774,7 +775,7 @@ private fun PortraitLiveTvBody(
                 val hasSelectedCategory = remember(categories, selectedCategoryId) {
                     categories.any { it.id == selectedCategoryId }
                 }
-                 LazyColumn(
+                LazyColumn(
                     modifier = Modifier
                         .weight(0.35f)
                         .fillMaxHeight()
@@ -838,7 +839,7 @@ private fun PortraitLiveTvBody(
                                     else -> CardDarkBlue
                                 },
                                 RoundedCornerShape(8.dp)
-                           )
+                            )
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
                             .onFocusChanged {
                                 isFocused = it.isFocused
@@ -862,7 +863,7 @@ private fun PortraitLiveTvBody(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                                            if (showBadge && channel.hasCatchup) {
+                        if (showBadge && channel.hasCatchup) {
                             Text("⏪", fontSize = 11.sp)
                         }
                     }
