@@ -441,7 +441,7 @@ fun LiveTvScreen(
             }
     ) {
         when {
-           isFullscreen -> {
+                      isFullscreen -> {
                 FullScreenMediaPlayer(
                     exoPlayer = exoPlayer,
                     title = selectedChannel?.name ?: "Canlı Yayın",
@@ -451,35 +451,23 @@ fun LiveTvScreen(
                     isCatchup = activeCatchupTitle != null,
                     catchupDurationMs = activeCatchupDurationMs,
                     aspectRatioMode = aspectRatioMode,
-                    
-                        val ch = selectedChannel
-                        if (ch != null && activeCatchupStartMillis > 0L) {
-                            val newStartMillis = activeCatchupStartMillis + targetOffsetMs
-                            // Sunucunun boş akış vermemesi için süreyi orijinal program süresi kadar gönderiyoruz
-                            val origDurationMin = (activeCatchupDurationMs / 60_000L).coerceAtLeast(60L)
-
-                            val fmt = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US)
-                            val newStartStr = fmt.format(java.util.Date(newStartMillis))
-
-                            var cleanUrl = serverUrl.trim()
-                            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
-                                cleanUrl = "http://$cleanUrl"
-                            }
-                            val baseUrl = cleanUrl.trimEnd('/')
-                            // Yayını ilk açan uzantı ile birebir aynı uzantıyı kullan (.ts / .m3u8)
-                            val ext = prefs.getString("catchup_format", "ts") ?: "ts"
-                            val seekUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/$origDurationMin/$newStartStr/${ch.streamId}.$ext"
-
-                            scope.launch {
-                                exoPlayer.stop()
-                                exoPlayer.clearMediaItems()
-                                delay(120)
-                                exoPlayer.setMediaItem(MediaItem.fromUri(seekUrl))
-                                exoPlayer.prepare()
-                                exoPlayer.playWhenReady = true
-                            }
-                        }
+                    onChannelUp = { switchChannel(-1) },
+                    onChannelDown = { switchChannel(1) },
+                    onPreviousProgram = { playPreviousCatchupProgram() },
+                    onNextProgram = { playNextCatchupProgram() },
+                    onReturnToLive = { returnToLiveStream() },
+                    onOpenCatchupGuide = {
+                        isFullscreen = false
+                        openCatchupForSelectedChannel()
                     },
+                    onOpenMenu = { showRightDrawer = true },
+                    onExitFullscreen = {
+                        isFullscreen = false
+                        exoPlayer.playWhenReady = true
+                        focusColumn(2)
+                    }
+                )
+            }
                     aspectRatioMode = aspectRatioMode,
                     onChannelUp = { switchChannel(-1) },
                     onChannelDown = { switchChannel(1) },
