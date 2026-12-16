@@ -327,8 +327,8 @@ fun FullScreenMediaPlayer(
     }
 
        // Kontroller açıldığında VOD ve Catchup yayınlarında odağı doğrudan zaman barına (Slider) ver
-    LaunchedEffect(showControls) {
-        if (showControls) {
+    LaunchedEffect(showControls, activeDialog) {
+        if (showControls && activeDialog == null) {
             delay(80)
             try {
                 if (!isLiveTv || isCatchup) {
@@ -409,7 +409,8 @@ fun FullScreenMediaPlayer(
                     false
                 }
             }
-            .clickable { showControls = !showControls }
+            
+            .clickable(enabled = activeDialog == null) { showControls = !showControls }
     ) {
         AndroidView(
             factory = { ctx ->
@@ -718,94 +719,119 @@ private fun PlayerActionButton(
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun TrackSelectionDialog(exoPlayer: ExoPlayer, mode: String, onDismiss: () -> Unit) {
+private fun TrackSelectionDialog(
+    exoPlayer: ExoPlayer,
+    mode: String, // "QUALITY", "AUDIO", "SUBTITLE"
+    onDismiss: () -> Unit
+) {
     val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { try { firstFocus.requestFocus() } catch (_: Exception) {} }
-
-    val options: List<Pair<String, () -> Unit>> = when (mode) {
-        "QUALITY" -> listOf(
-            "Otomatik (En İyi)" to {
-                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().clearVideoSizeConstraints().build()
-            },
-            "1080p Full HD" to {
-                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setMaxVideoSize(1920, 1080).build()
-            },
-            "720p HD" to {
-                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setMaxVideoSize(1280, 720).build()
-            },
-            "480p SD (Düşük Veri)" to {
-                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setMaxVideoSize(854, 480).build()
-            }
-        )
-        "AUDIO" -> {
-            val audioGroups = exoPlayer.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-            if (audioGroups.isEmpty()) listOf("Varsayılan Ses İzi" to {})
-            else audioGroups.mapIndexed { idx, group ->
-                val lang = group.mediaTrackGroup.getFormat(0).language ?: "Ses #${idx + 1}"
-                "Ses İzi: ${lang.uppercase()}" to {
-                    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
-                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
-                }
-            }
-        }
-
-        else -> {
-            val textGroups = exoPlayer.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-            val list = mutableListOf<Pair<String, () -> Unit>>("Altyazıyı Kapat" to {
-                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-            })
-            textGroups.forEachIndexed { idx, group ->
-                val lang = group.mediaTrackGroup.getFormat(0).language ?: "Altyazı #${idx + 1}"
-                list.add("Altyazı: ${lang.uppercase()}" to {
-                    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
-                })
-            }
-            list
-        }
+    val trackType = when (mode) {
+        "QUALITY" -> C.TRACK_TYPE_VIDEO
+        "AUDIO" -> C.TRACK_TYPE_AUDIO
+        else -> C.TRACK_TYPE_TEXT
     }
 
-           Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xAA000000)).clickable { onDismiss() },
+    val tracks = remember(exoPlayer.currentTracks, mode) {
+        val list = mutableListOf<Triple<String, androidx.media3.common.TrackGroup?, Int>>()
+        list.add(Triple(if (mode == "SUBTITLE") "Kapalı" else "Otomatik", null, -1))
+        exoPlayer.currentTracks.groups.filter { it.type == trackType }.forEach { group ->
+            for (i in 0 until group.length) {
+                val format = group.getTrackFormat(i)
+                val label = when (mode) {
+                    "QUALITY" -> "${format.width}x${format.height} (${format.bitrate / 1000} kbps)"
+                    "AUDIO" -> format.label ?: format.language ?: "Ses Kanalı ${i + 1}"
+                    else -> format.label ?: format.language ?: "Altyazı ${i + 1}"
+                }
+                list.add(Triple(label, group.mediaTrackGroup, i))
+            }
+        }
+        list
+    }
+
+    LaunchedEffect(Unit) {
+        delay(100)
+        try { firstFocus.requestFocus() } catch (_: Exception) {}
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xCC000000))
+            .onPreviewKeyEvent { event ->
+                if (event.key == Key.Back && event.type == KeyEventType.KeyUp) {
+                    onDismiss()
+                    true
+                } else false
+            }
+            .clickable(enabled = false) {},
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .width(340.dp)
+                .width(360.dp)
                 .background(Color(0xFF0F172A), RoundedCornerShape(14.dp))
                 .border(1.5.dp, Color(0xFF00D2FF), RoundedCornerShape(14.dp))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(18.dp)
         ) {
             Text(
                 text = when (mode) {
                     "QUALITY" -> "Görüntü Kalitesi"
-                    "AUDIO" -> "Ses Dili"
+                    "AUDIO" -> "Ses Dili Seçimi"
                     else -> "Altyazı Seçimi"
                 },
                 color = Color(0xFF00D2FF),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
-            options.forEachIndexed { index, (label, action) ->
-                var isFocused by remember { mutableStateOf(false) }
-                Box(
-                    modifier = (if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
-                        .fillMaxWidth()
-                        .background(if (isFocused) Color(0xFF1E3A8A) else Color(0xFF131E36), RoundedCornerShape(8.dp))
-                        .border(1.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
-                        .onFocusChanged { isFocused = it.isFocused }
-                        .focusable()
-                        .clickable { action(); onDismiss() }
-                        .padding(12.dp)
-                ) {
-                    Text(label, color = Color.White, fontSize = 14.sp)
+            Spacer(modifier = Modifier.height(12.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                itemsIndexed(tracks) { idx, (label, group, trackIndex) ->
+                    var isFocused by remember { mutableStateOf(false) }
+                    val mod = if (idx == 0) Modifier.focusRequester(firstFocus) else Modifier
+                    Row(
+                        modifier = mod
+                            .fillMaxWidth()
+                            .background(if (isFocused) Color(0xFF1E3A8A) else Color(0xFF131E36), RoundedCornerShape(8.dp))
+                            .border(1.5.dp, if (isFocused) Color(0xFF00D2FF) else Color.Transparent, RoundedCornerShape(8.dp))
+                            .onFocusChanged { isFocused = it.isFocused }
+                            .focusable()
+                            .onKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyUp && (ev.key == Key.DirectionCenter || ev.key == Key.Enter)) {
+                                    applyTrackSelection(exoPlayer, trackType, group, trackIndex)
+                                    onDismiss()
+                                    true
+                                } else false
+                            }
+                            .clickable {
+                                applyTrackSelection(exoPlayer, trackType, group, trackIndex)
+                                onDismiss()
+                            }
+                            .padding(12.dp)
+                    ) {
+                        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
     }
+}
+
+@OptIn(UnstableApi::class)
+private fun applyTrackSelection(
+    exoPlayer: ExoPlayer,
+    trackType: Int,
+    group: androidx.media3.common.TrackGroup?,
+    trackIndex: Int
+) {
+    val builder = exoPlayer.trackSelectionParameters.buildUpon()
+    if (group == null || trackIndex < 0) {
+        builder.clearOverridesOfType(trackType)
+        if (trackType == C.TRACK_TYPE_TEXT) builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+    } else {
+        builder.setTrackTypeDisabled(trackType, false)
+        builder.setOverrideForType(TrackSelectionOverride(group, trackIndex))
+    }
+    exoPlayer.trackSelectionParameters = builder.build()
 }
 
 private fun formatMillis(ms: Long): String {
