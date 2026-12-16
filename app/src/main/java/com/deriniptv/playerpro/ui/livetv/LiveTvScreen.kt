@@ -563,11 +563,15 @@ fun LiveTvScreen(
                     nextProgramText = liveNextProgram,
                     showBadge = catchupEnabled && showCatchupBadge,
                     showChannelNumbers = showChannelNumbers,
-                    onToggleFullscreen = { isFullscreen = true }
+                                        onToggleFullscreen = {
+                        isFullscreen = true
+                        exoPlayer.playWhenReady = true
+                    }
                 )
             }
-        }
-                if (showCatchupPanel) {
+        } 
+
+        if (showCatchupPanel) {
             CatchupOverlayDialog(
                 channelName = selectedChannel?.name ?: "",
                 isPortrait = isPortrait,
