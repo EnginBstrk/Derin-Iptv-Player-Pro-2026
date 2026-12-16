@@ -70,7 +70,7 @@ fun SettingsScreen(
     liveCategories: List<CategoryItem> = emptyList(),
     vodCategories: List<CategoryItem> = emptyList(),
     seriesCategories: List<CategoryItem> = emptyList(),
-        onEditLogin: () -> Unit,
+    onEditLogin: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -81,7 +81,7 @@ fun SettingsScreen(
 
     var showHideGroupsDialog by remember { mutableStateOf(false) }
     var hiddenGroupIds by remember {
-        mutableStateOf(prefs.getStringSet("hidden_group_ids", emptySet()) ?: emptySet())
+        mutableStateOf<Set<String>>(prefs.getStringSet("hidden_group_ids", emptySet()) ?: emptySet())
     }
 
     val categories = listOf(
