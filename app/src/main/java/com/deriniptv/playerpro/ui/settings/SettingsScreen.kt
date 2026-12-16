@@ -70,10 +70,11 @@ fun SettingsScreen(
     liveCategories: List<CategoryItem> = emptyList(),
     vodCategories: List<CategoryItem> = emptyList(),
     seriesCategories: List<CategoryItem> = emptyList(),
-    onEditLogin: () -> Unit,
+        onEditLogin: () -> Unit,
     onBack: () -> Unit
 ) {
-       val appContext = context.applicationContext
+    val context = LocalContext.current
+    val appContext = context.applicationContext
     val prefs = remember { appContext.getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE) }
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
