@@ -563,7 +563,7 @@ fun LiveTvScreen(
                     nextProgramText = liveNextProgram,
                     showBadge = catchupEnabled && showCatchupBadge,
                     showChannelNumbers = showChannelNumbers,
-                                        onToggleFullscreen = {
+                                   onToggleFullscreen = {
                         isFullscreen = true
                         exoPlayer.playWhenReady = true
                     }
@@ -574,18 +574,18 @@ fun LiveTvScreen(
         if (showCatchupPanel) {
             CatchupOverlayDialog(
                 channelName = selectedChannel?.name ?: "",
-                isPortrait = isPortrait,
-                isLoading = isLoadingCatchup,
                 programs = catchupPrograms,
-                onPlay = { prog ->
-                    val idx = catchupPrograms.indexOf(prog).coerceAtLeast(0)
-                    playCatchupAtIndex(idx, catchupPrograms)
-                },
-                onClose = { showCatchupPanel = false }
+                isLoading = isLoadingCatchup,
+                onSelectProgram = { idx -> playCatchupAtIndex(idx) },
+                onDismiss = { showCatchupPanel = false }
             )
         }
 
         if (showRightDrawer) {
+            ...
+        }
+    }
+}
             val drawerItems = buildList {
                 add(DrawerMenuItem.FULLSCREEN)
                 add(DrawerMenuItem.RELOAD_STREAM)
