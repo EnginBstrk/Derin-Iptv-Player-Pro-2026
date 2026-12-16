@@ -841,7 +841,7 @@ private fun formatMillis(ms: Long): String {
     val m = (totalSec % 3600) / 60
     val s = totalSec % 60
     return if (h > 0) String.format("%02d:%02d:%02d", h, m, s) else String.format("%02d:%02d", m, s)
-    } 
+}
 else {
         String.format("%02d:%02d", minutes, seconds)
     }
