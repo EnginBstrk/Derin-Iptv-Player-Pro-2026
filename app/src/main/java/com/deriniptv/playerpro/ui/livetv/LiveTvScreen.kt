@@ -1094,26 +1094,27 @@ private fun LandscapeLiveTvBody(
                     .focusable()
                     .clickable { onToggleFullscreen() }
             ) {
-                AndroidView(
+                               AndroidView(
                     factory = { ctx ->
-                        (android.view.LayoutInflater.from(ctx).inflate(
-                            com.deriniptv.playerpro.R.layout.view_texture_player,
-                            null,
-                            false
-            player = exoPlayer
-        }
-    },
-    update = { view ->
-        if (view.player != exoPlayer) {
-            view.player = exoPlayer
-        }
-        exoPlayer.volume = 1f
-        if (exoPlayer.playbackState == Player.STATE_IDLE) {
-            exoPlayer.prepare()
-        }
-        exoPlayer.playWhenReady = true
-    },
-    modifier = Modifier
+                        PlayerView(ctx).apply {
+                            player = exoPlayer
+                            useController = false
+                            keepScreenOn = true
+                        }
+                    },
+                    update = { view ->
+                        if (view.player != exoPlayer) {
+                            view.player = exoPlayer
+                        }
+                        view.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        exoPlayer.volume = 1f
+                        if (exoPlayer.playbackState == Player.STATE_IDLE) {
+                            exoPlayer.prepare()
+                        }
+                        exoPlayer.playWhenReady = true
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
         .fillMaxWidth()
         .height(if (isPortrait) 200.dp else 220.dp)
     )
