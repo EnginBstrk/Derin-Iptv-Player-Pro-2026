@@ -310,7 +310,7 @@ fun LiveTvScreen(
         if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
         val baseUrl = cleanUrl.trimEnd('/')
         val ext = prefs.getString("catchup_format", "ts") ?: "ts"
-        val timeshiftUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/${prog.durationMinutes}/${prog.timeshiftStart}/${ch.streamId}.$ext"
+        val timeshiftUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/${prog.durationMinutes}/${prog.timeshiftStart}/${ch.streamId}.m3u8"
         activeCatchupTitle = "⏪ ARŞİV: ${prog.title} (${prog.startFormatted})"
         activeCatchupDurationMs = prog.durationMinutes.toLong() * 60_000L
         exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
@@ -441,7 +441,7 @@ fun LiveTvScreen(
             }
     ) {
         when {
-            isFullscreen -> {
+           isFullscreen -> {
                 FullScreenMediaPlayer(
                     exoPlayer = exoPlayer,
                     title = selectedChannel?.name ?: "Canlı Yayın",
@@ -450,7 +450,8 @@ fun LiveTvScreen(
                     hasCatchupSupport = selectedChannel?.hasCatchup == true,
                     isCatchup = activeCatchupTitle != null,
                     catchupDurationMs = activeCatchupDurationMs,
-                                                          onSeekCatchup = { targetOffsetMs ->
+                    aspectRatioMode = aspectRatioMode,
+                    
                         val ch = selectedChannel
                         if (ch != null && activeCatchupStartMillis > 0L) {
                             val newStartMillis = activeCatchupStartMillis + targetOffsetMs
