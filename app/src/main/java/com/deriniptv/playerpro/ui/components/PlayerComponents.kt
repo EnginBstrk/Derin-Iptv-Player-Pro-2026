@@ -97,7 +97,7 @@ fun buildConfiguredExoPlayer(context: Context, prefs: SharedPreferences): ExoPla
 
     // 4. Donanım + Yazılım Çözücü Desteği
     val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(context)
-        .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
         .setEnableDecoderFallback(true)
 
     val player = ExoPlayer.Builder(context, renderersFactory)
@@ -113,7 +113,7 @@ fun buildConfiguredExoPlayer(context: Context, prefs: SharedPreferences): ExoPla
         .setHandleAudioBecomingNoisy(true)
         .build()
 
-    // 5. Bant Daraltmasında En Akıcı Bitrate'i Seçme (Adaptif Akış Optimizasyonu)
+    // 5. Mi Stick 1080p donanımında bile 4K, QHD, FHD ve HD akışları reddetmeden oynatma
     val paramsBuilder = player.trackSelectionParameters.buildUpon()
     if (prefs.getBoolean("data_saver", false)) {
         paramsBuilder.setMaxVideoSize(1280, 720)
@@ -121,7 +121,8 @@ fun buildConfiguredExoPlayer(context: Context, prefs: SharedPreferences): ExoPla
         paramsBuilder
             .setMaxVideoSize(3840, 2160)
             .setMaxVideoFrameRate(60)
-            .setForceHighestSupportedBitrate(false) // Daraltma anında en ağır akışa zorlayıp dondurmak yerine bant genişliğine uyum sağla
+            .setExceedVideoConstraintsIfNecessary(true) // Cihaz 1080p olsa bile 4K/QHD akışı oynatır
+            .setForceHighestSupportedBitrate(false)
     }
     player.trackSelectionParameters = paramsBuilder.build()
 
