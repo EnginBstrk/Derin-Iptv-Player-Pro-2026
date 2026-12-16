@@ -441,7 +441,7 @@ fun LiveTvScreen(
             }
     ) {
         when {
-                                  isFullscreen -> {
+            isFullscreen -> {
                 FullScreenMediaPlayer(
                     exoPlayer = exoPlayer,
                     title = selectedChannel?.name ?: "Canlı Yayın",
@@ -638,7 +638,6 @@ fun LiveTvScreen(
             )
         }
     }
-}
 }
             
 private data class NavTabItem(val id: String, val label: String, val icon: ImageVector)
