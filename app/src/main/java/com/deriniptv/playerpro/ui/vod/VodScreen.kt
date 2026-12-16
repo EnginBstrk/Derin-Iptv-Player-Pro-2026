@@ -374,21 +374,59 @@ fun VodScreen(
             }
         }
 
-               if (selectedSeriesForEpisodes != null && playingUrl == null) {
+                      if (selectedSeriesForEpisodes != null && playingUrl == null) {
+            val firstEpisodeFocus = remember { FocusRequester() }
+            val closeButtonFocus = remember { FocusRequester() }
+
+            // Bölümleri sezon numarasına göre grupla (Season 1, Season 2 vb.)
+            val seasonsMap = remember(episodes) {
+                episodes.groupBy { ep ->
+                    val match = Regex("(?:S|Sezon|Season)\\s*0*(\\d+)", RegexOption.IGNORE_CASE).find(ep.title)
+                    match?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
+                }.toSortedMap()
+            }
+            val seasonNumbers = remember(seasonsMap) { seasonsMap.keys.toList() }
+            var selectedSeason by remember(seasonNumbers) {
+                mutableIntStateOf(seasonNumbers.firstOrNull() ?: 1)
+            }
+            val visibleEpisodes = remember(seasonsMap, selectedSeason) {
+                seasonsMap[selectedSeason] ?: episodes
+            }
+
+            // Pencere açıldığında veya sezon değiştiğinde kumanda odağını doğrudan ilk bölüme ver
+            LaunchedEffect(isLoadingEpisodes, selectedSeason, visibleEpisodes) {
+                if (!isLoadingEpisodes) {
+                    kotlinx.coroutines.delay(100)
+                    try {
+                        if (visibleEpisodes.isNotEmpty()) {
+                            firstEpisodeFocus.requestFocus()
+                        } else {
+                            closeButtonFocus.requestFocus()
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color(0xD9000000))
-                    .clickable { selectedSeriesForEpisodes = null },
+                    .onPreviewKeyEvent { ev ->
+                        if (ev.key == Key.Back && ev.type == KeyEventType.KeyUp) {
+                            selectedSeriesForEpisodes = null
+                            episodes = emptyList()
+                            true
+                        } else false
+                    }
+                    .clickable(enabled = false) {},
                 contentAlignment = Alignment.Center
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth(if (isPortrait) 0.92f else 0.6f)
-                        .fillMaxHeight(0.84f)
+                        .fillMaxWidth(if (isPortrait) 0.92f else 0.65f)
+                        .fillMaxHeight(0.85f)
                         .background(CardDarkBlue, RoundedCornerShape(16.dp))
                         .border(1.5.dp, AquaAccent, RoundedCornerShape(16.dp))
-                        .clickable(enabled = false) {}
                         .padding(16.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -401,15 +439,83 @@ fun VodScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        var closeFocused by remember { mutableStateOf(false) }
                         Box(
                             modifier = Modifier
-                                .background(SidebarDarkBlue, RoundedCornerShape(6.dp))
-                                .clickable { selectedSeriesForEpisodes = null }
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .focusRequester(closeButtonFocus)
+                                .background(if (closeFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(6.dp))
+                                .border(1.dp, if (closeFocused) Color.White else Color.Transparent, RoundedCornerShape(6.dp))
+                                .onFocusChanged { closeFocused = it.isFocused }
+                                .onKeyEvent { ev ->
+                                    if (ev.type == KeyEventType.KeyUp && (ev.key == Key.DirectionCenter || ev.key == Key.Enter)) {
+                                        selectedSeriesForEpisodes = null
+                                        episodes = emptyList()
+                                        true
+                                    } else false
+                                }
+                                .focusable()
+                                .clickable {
+                                    selectedSeriesForEpisodes = null
+                                    episodes = emptyList()
+                                }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Text("✕ Kapat", color = Color.White, fontSize = 13.sp)
+                            Text(
+                                text = "✕ Kapat",
+                                color = if (closeFocused) Color.Black else Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
+
+                    // Birden fazla sezon varsa üstte kumandayla gezilebilir Sezon Sekmeleri göster
+                    if (seasonNumbers.size > 1) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        androidx.compose.foundation.lazy.LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(seasonNumbers) { seasonNum ->
+                                var sFocused by remember { mutableStateOf(false) }
+                                val isSelected = selectedSeason == seasonNum
+                                Box(
+                                    modifier = Modifier
+                                        .background(
+                                            when {
+                                                sFocused -> AquaAccent
+                                                isSelected -> Color(0xFF1E3A8A)
+                                                else -> SidebarDarkBlue
+                                            },
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .border(
+                                            1.5.dp,
+                                            if (sFocused || isSelected) AquaAccent else Color(0xFF2B3F66),
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .onFocusChanged { sFocused = it.isFocused }
+                                        .onKeyEvent { ev ->
+                                            if (ev.type == KeyEventType.KeyUp && (ev.key == Key.DirectionCenter || ev.key == Key.Enter)) {
+                                                selectedSeason = seasonNum
+                                                true
+                                            } else false
+                                        }
+                                        .focusable()
+                                        .clickable { selectedSeason = seasonNum }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = "$seasonNum. Sezon",
+                                        color = if (sFocused) Color.Black else Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(12.dp))
                     when {
                         isLoadingEpisodes -> {
@@ -417,18 +523,35 @@ fun VodScreen(
                                 CircularProgressIndicator(color = AquaAccent)
                             }
                         }
-                        episodes.isEmpty() -> {
+                        visibleEpisodes.isEmpty() -> {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text("Bu dizi için bölüm bulunamadı.", color = TextSecondary, fontSize = 14.sp)
                             }
                         }
                         else -> {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(episodes) { ep ->
+                                items(visibleEpisodes.size) { index ->
+                                    val ep = visibleEpisodes[index]
                                     var isFocused by remember { mutableStateOf(false) }
+                                    val focusMod = if (index == 0) Modifier.focusRequester(firstEpisodeFocus) else Modifier
+                                    val playEpisode = {
+                                        selectedSeriesForEpisodes?.let { seriesItem ->
+                                            recordRecentlyWatched(seriesItem.id)
+                                        }
+                                        var cleanUrl = serverUrl.trim()
+                                        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+                                            cleanUrl = "http://$cleanUrl"
+                                        }
+                                        val baseUrl = cleanUrl.trimEnd('/')
+                                        playingTitle = "${selectedSeriesForEpisodes?.title} - ${ep.title}"
+                                        playingContentId = "series_${ep.id}"
+                                        playingUrl = "$baseUrl/series/$username/$password/${ep.id}.${ep.extension}"
+                                    }
+
                                     Row(
-                                        modifier = Modifier
+                                        modifier = focusMod
                                             .fillMaxWidth()
+
                                             .background(
                                                 if (isFocused) Color(0xFF1E3A8A) else SidebarDarkBlue,
                                                 RoundedCornerShape(8.dp)
