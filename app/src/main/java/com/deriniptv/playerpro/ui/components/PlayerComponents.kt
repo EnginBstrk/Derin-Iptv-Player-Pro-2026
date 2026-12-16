@@ -121,7 +121,6 @@ fun buildConfiguredExoPlayer(context: Context, prefs: SharedPreferences): ExoPla
         paramsBuilder
             .setMaxVideoSize(3840, 2160)
             .setMaxVideoFrameRate(60)
-            .setExceedVideoConstraintsIfNecessary(true) // Cihaz 1080p olsa bile 4K/QHD akışı oynatır
             .setForceHighestSupportedBitrate(false)
     }
     player.trackSelectionParameters = paramsBuilder.build()
