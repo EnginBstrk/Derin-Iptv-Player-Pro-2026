@@ -152,7 +152,7 @@ fun LiveTvScreen(
         }
     }
 
-     var selectedChannel by remember { mutableStateOf(baseChannels.firstOrNull()) }
+    var selectedChannel by remember { mutableStateOf(baseChannels.firstOrNull()) }
     var isFullscreen by remember { mutableStateOf(false) }
     var showRightDrawer by remember { mutableStateOf(false) }
     var showCatchupPanel by remember { mutableStateOf(false) }
@@ -364,11 +364,20 @@ fun LiveTvScreen(
                 val timeshiftFormat = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US)
                 val displayFormat = java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault())
                 val startParam = timeshiftFormat.format(java.util.Date(targetMillis))
-                val baseUrl = cleanUrl.trimEnd('/')
+                               val baseUrl = cleanUrl.trimEnd('/')
                 val ext = prefs.getString("catchup_format", "ts") ?: "ts"
                 val timeshiftUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/60/$startParam/${ch.streamId}.$ext"
+                activeCatchupTitle = "⏪ ÖNCEKİ YAYIN (${displayFormat.format(java.util.Date(targetMillis))})"
+                activeCatchupDurationMs = 60 * 60_000L
+                exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
+                exoPlayer.prepare()
+                exoPlayer.playWhenReady = true
+            }
+        }
+    }
 
     fun playNextCatchupProgram() {
+
         if (catchupPrograms.isEmpty() || activeCatchupIndex <= 0) {
             returnToLiveStream()
         } else {
