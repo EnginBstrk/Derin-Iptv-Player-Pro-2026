@@ -208,16 +208,18 @@ fun SettingsScreen(
             val currentOptions = settingsMap[selectedCategory] ?: emptyList()
 
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(currentOptions, key = { it.key }) { opt ->
+                               items(currentOptions, key = { "${selectedCategory}_${it.key}" }) { opt ->
                     var isFocused by remember { mutableStateOf(false) }
-                    var toggleState by remember(opt.key) {
+                    
+                    // Değeri doğrudan SharedPreferences'tan oku ve state'i senkronize tut
+                    var toggleState by remember(selectedCategory, opt.key) {
                         mutableStateOf(prefs.getSafeBoolean(opt.key, true))
                     }
-                    var currentChoice by remember(opt.key) {
+                    var currentChoice by remember(selectedCategory, opt.key) {
                         mutableStateOf(prefs.getSafeString(opt.key, opt.defaultValue))
                     }
 
-                                                           val handleOptionClick = {
+                    val applyAction = {
                         when {
                             opt.key == "edit_login" -> onEditLogin()
                             opt.key == "hide_groups" -> showHideGroupsDialog = true
@@ -227,16 +229,17 @@ fun SettingsScreen(
                                 Toast.makeText(context, "Ayarlar yedeklendi", Toast.LENGTH_SHORT).show()
                             }
                             opt.isToggle -> {
-                                toggleState = !toggleState
-                                prefs.edit().putBoolean(opt.key, toggleState).commit()
+                                val newValue = !toggleState
+                                toggleState = newValue
+                                prefs.edit().putBoolean(opt.key, newValue).commit()
                                 if (opt.key == "epg_enabled") {
                                     XtreamRepository.clearEpgCache()
-                                    Toast.makeText(
-                                        context,
-                                        if (toggleState) "Program rehberi (EPG) aktif edildi" else "Program rehberi (EPG) kapatıldı",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
                                 }
+                                Toast.makeText(
+                                    context,
+                                    "${opt.title}: ${if (newValue) "Açık" else "Kapalı"}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                             opt.choices.isNotEmpty() -> {
                                 val idx = opt.choices.indexOf(currentChoice).coerceAtLeast(0)
@@ -258,17 +261,17 @@ fun SettingsScreen(
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
                             .onFocusChanged { isFocused = it.isFocused }
                             .onKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyUp &&
+                                if (event.type == KeyEventType.KeyDown &&
                                     (event.key == Key.DirectionCenter || event.key == Key.Enter)
                                 ) {
-                                    handleOptionClick()
+                                    applyAction()
                                     true
                                 } else {
                                     false
                                 }
                             }
                             .focusable()
-                            .clickable { handleOptionClick() }
+                            .clickable { applyAction() }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -280,13 +283,7 @@ fun SettingsScreen(
                         if (opt.isToggle) {
                             Switch(
                                 checked = toggleState,
-                                onCheckedChange = {
-                                    toggleState = it
-                                    prefs.edit().putBoolean(opt.key, it).commit()
-                                    if (opt.key == "epg_enabled") {
-                                        XtreamRepository.clearEpgCache()
-                                    }
-                                },
+                                onCheckedChange = null, // Tıklamayı üstteki Row yönetir, çakışmayı önler
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
                                     checkedTrackColor = AquaAccent
