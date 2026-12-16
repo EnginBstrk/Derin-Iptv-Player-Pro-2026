@@ -16,15 +16,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deriniptv.playerpro.ui.theme.*
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(
@@ -37,6 +41,12 @@ fun HomeScreen(
 ) {
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    val firstCardFocus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        delay(100)
+        try { firstCardFocus.requestFocus() } catch (_: Exception) {}
+    }
 
     Column(
         modifier = Modifier
@@ -63,7 +73,6 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(if (isPortrait) 32.dp else 44.dp))
 
         if (isPortrait) {
-            // CEP TELEFONU DİKEY MOD: 2x2 Tam Ekran Izgara (Taşma Yapmaz)
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -72,7 +81,7 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    MainCategoryCard("Canlı TV", Icons.Default.LiveTv, Modifier.weight(1f), onNavigateLiveTv)
+                    MainCategoryCard("Canlı TV", Icons.Default.LiveTv, Modifier.weight(1f).focusRequester(firstCardFocus), onNavigateLiveTv)
                     MainCategoryCard("Filmler", Icons.Default.Movie, Modifier.weight(1f), onNavigateMovies)
                 }
                 Row(
@@ -84,12 +93,12 @@ fun HomeScreen(
                 }
             }
         } else {
-            // MI STICK (TV) & TELEFON YATAY MOD: 4 Kart Yan Yana
+            // MI STICK (TV) & YATAY MOD: Sadece 4 Ana Kart (Favori sekmesi yok)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                MainCategoryCard("Canlı TV", Icons.Default.LiveTv, Modifier.weight(1.25f), onNavigateLiveTv)
+                MainCategoryCard("Canlı TV", Icons.Default.LiveTv, Modifier.weight(1.25f).focusRequester(firstCardFocus), onNavigateLiveTv)
                 MainCategoryCard("Filmler", Icons.Default.Movie, Modifier.weight(1f), onNavigateMovies)
                 MainCategoryCard("Diziler", Icons.Default.VideoLibrary, Modifier.weight(1f), onNavigateSeries)
                 MainCategoryCard("Catch-Up", Icons.Default.History, Modifier.weight(1f), onNavigateCatchup)
@@ -104,6 +113,7 @@ fun HomeScreen(
         }
     }
 }
+
 @Composable
 fun MainCategoryCard(title: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var isFocused by remember { mutableStateOf(false) }
@@ -114,6 +124,12 @@ fun MainCategoryCard(title: String, icon: ImageVector, modifier: Modifier = Modi
             .background(if (isFocused) FocusedBlue else CardDarkBlue, RoundedCornerShape(18.dp))
             .border(if (isFocused) 2.5.dp else 1.dp, if (isFocused) Color.White else Color(0xFF2B3F66), RoundedCornerShape(18.dp))
             .onFocusChanged { isFocused = it.isFocused }
+            .onKeyEvent { event ->
+                if (event.type == KeyEventType.KeyUp && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
+                    onClick()
+                    true
+                } else false
+            }
             .focusable()
             .clickable { onClick() }
             .padding(12.dp),
@@ -142,6 +158,12 @@ fun BottomPillButton(title: String, icon: ImageVector, onClick: () -> Unit) {
             .background(if (isFocused) FocusedBlue else CardDarkBlue, CircleShape)
             .border(if (isFocused) 2.dp else 1.dp, if (isFocused) Color.White else Color(0xFF2B3F66), CircleShape)
             .onFocusChanged { isFocused = it.isFocused }
+            .onKeyEvent { event ->
+                if (event.type == KeyEventType.KeyUp && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
+                    onClick()
+                    true
+                } else false
+            }
             .focusable()
             .clickable { onClick() }
             .padding(horizontal = 24.dp, vertical = 12.dp),
