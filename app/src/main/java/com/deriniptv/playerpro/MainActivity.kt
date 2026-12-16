@@ -1,15 +1,18 @@
 package com.deriniptv.playerpro
 
 import android.content.Context
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import com.deriniptv.playerpro.data.repository.CategoryItem
 import com.deriniptv.playerpro.data.repository.XtreamRepository
 import com.deriniptv.playerpro.ui.home.HomeScreen
@@ -26,11 +29,10 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.parseColor("#0A1120")))
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val prefs = getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE)
-        window.setBackgroundDrawableResource(android.R.color.transparent)
-        window.decorView.setBackgroundColor(android.graphics.Color.parseColor("#0A1120"))
 
         setContent {
             var serverUrl by remember { mutableStateOf(prefs.getString("server_url", "") ?: "") }
@@ -51,6 +53,7 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(serverUrl, username, password) {
                 if (serverUrl.isNotBlank() && username.isNotBlank()) {
+                    delay(350)
                     try {
                         var cleanUrl = serverUrl.trim()
                         if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
@@ -73,21 +76,21 @@ class MainActivity : ComponentActivity() {
                                 android.widget.Toast.makeText(this@MainActivity, "HATA: ${err.message}", android.widget.Toast.LENGTH_LONG).show()
                             }
 
-                        delay(500)
+                        delay(400)
                         withContext(Dispatchers.IO) { repo.fetchLiveCategories(u, p) }
                             .onSuccess { liveCategories = it }
 
-                        delay(500)
+                        delay(400)
                         withContext(Dispatchers.IO) { repo.fetchMovies(u, p) }
                             .onSuccess { movies = it }
-                        delay(500)
+                        delay(400)
                         withContext(Dispatchers.IO) { repo.fetchVodCategories(u, p) }
                             .onSuccess { vodCategories = it }
 
-                        delay(500)
+                        delay(400)
                         withContext(Dispatchers.IO) { repo.fetchSeries(u, p) }
                             .onSuccess { series = it }
-                        delay(500)
+                        delay(400)
                         withContext(Dispatchers.IO) { repo.fetchSeriesCategories(u, p) }
                             .onSuccess { seriesCategories = it }
                     } catch (e: Exception) {
@@ -95,17 +98,33 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            val hiddenGroupIds = remember(currentScreen) {
+                prefs.getStringSet("hidden_group_ids", emptySet()) ?: emptySet()
+            }
+            val visibleLiveCategories = remember(liveCategories, hiddenGroupIds) {
+                liveCategories.filter { !hiddenGroupIds.contains("LIVE_${it.id}") }
+            }
+            val visibleLiveChannels = remember(liveChannels, hiddenGroupIds) {
+                liveChannels.filter { !hiddenGroupIds.contains("LIVE_${it.categoryId}") }
+            }
+            val visibleVodCategories = remember(vodCategories, hiddenGroupIds) {
+                vodCategories.filter { !hiddenGroupIds.contains("VOD_${it.id}") }
+            }
+            val visibleMovies = remember(movies, hiddenGroupIds) {
+                movies.filter { !hiddenGroupIds.contains("VOD_${it.categoryId}") }
+            }
+            val visibleSeriesCategories = remember(seriesCategories, hiddenGroupIds) {
+                seriesCategories.filter { !hiddenGroupIds.contains("SERIES_${it.id}") }
+            }
+            val visibleSeries = remember(series, hiddenGroupIds) {
+                series.filter { !hiddenGroupIds.contains("SERIES_${it.categoryId}") }
+            }
 
-            // Ayarlardan gizlenen grupları anlık olarak oku ve listelerden filtrele
-                                   val hiddenGroupIds = HashSet(prefs.getStringSet("hidden_group_ids", emptySet()) ?: emptySet())
-            val visibleLiveCategories = liveCategories.filter { !hiddenGroupIds.contains("LIVE_${it.id}") }
-            val visibleLiveChannels = liveChannels.filter { !hiddenGroupIds.contains("LIVE_${it.categoryId}") }
-            val visibleVodCategories = vodCategories.filter { !hiddenGroupIds.contains("VOD_${it.id}") }
-            val visibleMovies = movies.filter { !hiddenGroupIds.contains("VOD_${it.categoryId}") }
-            val visibleSeriesCategories = seriesCategories.filter { !hiddenGroupIds.contains("SERIES_${it.id}") }
-            val visibleSeries = series.filter { !hiddenGroupIds.contains("SERIES_${it.categoryId}") }
-
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF0A1120))
+            ) {
                 when (currentScreen) {
                     "LOGIN" -> LoginScreen(
                         onLoginSuccess = { url, user, pass ->
@@ -188,7 +207,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { currentScreen = "HOME" }
                         )
                     }
-                                                        "SETTINGS" -> {
+                    "SETTINGS" -> {
                         BackHandler { currentScreen = "LIVE_TV" }
                         SettingsScreen(
                             liveCategories = liveCategories,
