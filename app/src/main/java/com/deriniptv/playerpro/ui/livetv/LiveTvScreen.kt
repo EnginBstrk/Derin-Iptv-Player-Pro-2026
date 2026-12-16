@@ -852,7 +852,7 @@ private fun LandscapeLiveTvBody(
     onOpenCatchup: () -> Unit = {},
     onToggleFullscreen: () -> Unit
 ) {
-    val categoryListState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val categoryListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val channelListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
@@ -1012,7 +1012,7 @@ private fun LandscapeLiveTvBody(
             }
         }
 
-                   Column(
+        Column(
             modifier = Modifier
                 .weight(0.44f)
                 .fillMaxHeight()
@@ -1025,7 +1025,7 @@ private fun LandscapeLiveTvBody(
                 modifier = Modifier
                     .focusRequester(previewColumnFocus)
                     .fillMaxWidth()
-                    .weight(0.62f)
+                    .weight(0.72f)
                     .background(Color.Black, RoundedCornerShape(10.dp))
                     .border(if (previewFocused) 2.dp else 1.5.dp, AquaAccent, RoundedCornerShape(10.dp))
                     .clip(RoundedCornerShape(10.dp))
@@ -1047,10 +1047,11 @@ private fun LandscapeLiveTvBody(
                     .clickable { onToggleFullscreen() }
             ) {
                 AndroidView(
-    factory = { ctx ->
-        PlayerView(ctx).apply {
-            useController = false
-            keepScreenOn = true
+                    factory = { ctx ->
+                        (android.view.LayoutInflater.from(ctx).inflate(
+                            com.deriniptv.playerpro.R.layout.view_texture_player,
+                            null,
+                            false
             player = exoPlayer
         }
     },
