@@ -73,8 +73,8 @@ fun SettingsScreen(
     onEditLogin: () -> Unit,
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE) }
+       val appContext = context.applicationContext
+    val prefs = remember { appContext.getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE) }
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
@@ -89,6 +89,12 @@ fun SettingsScreen(
         "Uzaktan kumanda", "Ebeveyn kontrolü", "Yedekleme ve paylaşma", "Gelişmiş"
     )
     var selectedCategory by remember { mutableStateOf("Genel") }
+    val firstCategoryFocus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(100)
+        try { firstCategoryFocus.requestFocus() } catch (_: Exception) {}
+    }
 
     val settingsMap = remember {
         mapOf(
@@ -102,7 +108,7 @@ fun SettingsScreen(
                 SettingOption("catchup_enabled", "Catch-Up (Geri Sarma) Özelliği", "Destekleyen kanallarda geçmiş yayınları izle", isToggle = true),
                 SettingOption("catchup_badge", "Kanal listesinde arşiv ikonu göster", "Catch-Up destekli kanalların yanında ⏪ işareti göster", isToggle = true),
                 SettingOption("catchup_days", "Geçmiş yayın gün sınırı", "Sağlayıcı arşivinden çekilecek maksimum gün", choices = listOf("3 gün", "7 gün", "14 gün"), defaultValue = "7 gün"),
-                SettingOption("catchup_format", "Arşiv yayın formatı", "Timeshift akış uzantısı (HLS / MPEG-TS)", choices = listOf("ts", "m3u8"), defaultValue = "ts")
+                SettingOption("catchup_format", "Arşiv yayın formatı", "Timeshift akış uzantısı (HLS / MPEG-TS)", choices = listOf("m3u8", "ts"), defaultValue = "m3u8")
             ),
             "Görünüm" to listOf(
                 SettingOption("theme", "Tema", "Uygulama genelinde kullanılan renk", choices = listOf("Derin Lacivert", "Koyu Siyah", "Gece Mavisi"), defaultValue = "Derin Lacivert"),
@@ -158,6 +164,21 @@ fun SettingsScreen(
             )
         )
     }
+
+    val livePrefsState = remember {
+        mutableStateMapOf<String, Any>().apply {
+            settingsMap.values.flatten().forEach { opt ->
+                if (opt.key.isNotEmpty()) {
+                    put(
+                        opt.key,
+                        if (opt.isToggle) prefs.getSafeBoolean(opt.key, true)
+                        else prefs.getSafeString(opt.key, opt.defaultValue)
+                    )
+                }
+            }
+        }
+    }
+
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -169,11 +190,12 @@ fun SettingsScreen(
             Text("Ayarlar", color = Color.White, fontSize = if (isPortrait) 24.sp else 32.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(14.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(categories) { category ->
+                itemsIndexed(categories) { idx, category ->
                     var isFocused by remember { mutableStateOf(false) }
                     val isSelected = selectedCategory == category
+                    val catMod = if (idx == 0) Modifier.focusRequester(firstCategoryFocus) else Modifier
                     Box(
-                        modifier = Modifier
+                        modifier = catMod
                             .fillMaxWidth()
                             .background(
                                 color = when {
@@ -185,6 +207,12 @@ fun SettingsScreen(
                             )
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
                             .onFocusChanged { isFocused = it.isFocused }
+                            .onKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyUp && (ev.key == Key.DirectionCenter || ev.key == Key.Enter)) {
+                                    selectedCategory = category
+                                    true
+                                } else false
+                            }
                             .focusable()
                             .clickable { selectedCategory = category }
                             .padding(horizontal = 12.dp, vertical = 10.dp)
