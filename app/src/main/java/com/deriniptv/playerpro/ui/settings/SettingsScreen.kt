@@ -217,7 +217,7 @@ fun SettingsScreen(
                         mutableStateOf(prefs.getSafeString(opt.key, opt.defaultValue))
                     }
 
-                                       val handleOptionClick = {
+                                                           val handleOptionClick = {
                         when {
                             opt.key == "edit_login" -> onEditLogin()
                             opt.key == "hide_groups" -> showHideGroupsDialog = true
@@ -272,21 +272,6 @@ fun SettingsScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                                    opt.choices.isNotEmpty() -> {
-                                        val idx = opt.choices.indexOf(currentChoice).coerceAtLeast(0)
-                                        val next = opt.choices[(idx + 1) % opt.choices.size]
-                                        currentChoice = next
-                                        prefs.edit().putString(opt.key, next).apply()
-                                        if (opt.key == "epg_cache" || opt.key == "epg_days") {
-                                            XtreamRepository.clearEpgCache()
-                                            Toast.makeText(context, "${opt.title}: $next", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(opt.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Text(opt.description, color = TextSecondary, fontSize = 12.sp)
@@ -297,7 +282,7 @@ fun SettingsScreen(
                                 checked = toggleState,
                                 onCheckedChange = {
                                     toggleState = it
-                                    prefs.edit().putBoolean(opt.key, it).apply()
+                                    prefs.edit().putBoolean(opt.key, it).commit()
                                     if (opt.key == "epg_enabled") {
                                         XtreamRepository.clearEpgCache()
                                     }
@@ -307,7 +292,7 @@ fun SettingsScreen(
                                     checkedTrackColor = AquaAccent
                                 )
                             )
-                         } else {
+                        } else {
                             Text(
                                 text = currentChoice,
                                 color = AquaAccent,
@@ -320,8 +305,8 @@ fun SettingsScreen(
             }
         }
     }
-    
-        if (showHideGroupsDialog) {
+
+    if (showHideGroupsDialog) {
         val allGroups = remember(liveCategories, vodCategories, seriesCategories) {
             buildList {
                 liveCategories.filter { it.id != "ALL" }.forEach { add("Canlı TV • ${it.name}" to "LIVE_${it.id}") }
@@ -332,11 +317,11 @@ fun SettingsScreen(
         HideGroupsDialog(
             groups = allGroups,
             hiddenIds = hiddenGroupIds,
-                        onToggleGroup = { groupKey ->
+            onToggleGroup = { groupKey ->
                 val updated = HashSet(hiddenGroupIds)
                 if (updated.contains(groupKey)) updated.remove(groupKey) else updated.add(groupKey)
                 hiddenGroupIds = updated
-                prefs.edit().putStringSet("hidden_group_ids", HashSet(updated)).apply()
+                prefs.edit().putStringSet("hidden_group_ids", HashSet(updated)).commit()
             },
             onClose = { showHideGroupsDialog = false }
         )
