@@ -255,12 +255,17 @@ fun FullScreenMediaPlayer(
         lastInteraction = System.currentTimeMillis()
     }
 
+     var catchupOffsetMs by remember(title, subtitle) { mutableLongStateOf(0L) }
+    var pendingCatchupSeekMs by remember { mutableStateOf<Long?>(null) }
+
     fun performSeek(targetMs: Long, maxDur: Long) {
         val clamped = targetMs.coerceIn(0L, maxDur)
-        currentPos = clamped
         if (isCatchup && onSeekCatchup != null) {
-            onSeekCatchup(clamped)
+            catchupOffsetMs = clamped
+            currentPos = clamped
+            pendingCatchupSeekMs = clamped
         } else {
+            currentPos = clamped
             exoPlayer.seekTo(clamped)
             if (exoPlayer.playbackState == androidx.media3.common.Player.STATE_IDLE ||
                 exoPlayer.playbackState == androidx.media3.common.Player.STATE_ENDED
@@ -271,11 +276,19 @@ fun FullScreenMediaPlayer(
         }
         touchOsd()
     }
-    
-       LaunchedEffect(exoPlayer) {
+
+    LaunchedEffect(pendingCatchupSeekMs) {
+        val target = pendingCatchupSeekMs ?: return@LaunchedEffect
+        delay(600)
+        onSeekCatchup?.invoke(target)
+        pendingCatchupSeekMs = null
+    }
+
+    LaunchedEffect(exoPlayer, isCatchup) {
         while (true) {
             isPlaying = exoPlayer.isPlaying
-            currentPos = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val playerPos = exoPlayer.currentPosition.coerceAtLeast(0L)
+            currentPos = if (isCatchup) catchupOffsetMs + playerPos else playerPos
             val rawDur = exoPlayer.duration
             duration = if (rawDur > 0L && rawDur != C.TIME_UNSET) rawDur else 0L
             delay(400)
@@ -287,7 +300,7 @@ fun FullScreenMediaPlayer(
         if (!isLiveTv && !isCatchup && contentId.isNotBlank()) {
             val savedPos = PlaybackProgressManager.getSavedPosition(context, contentId)
             if (savedPos > 5_000L) {
-                delay(350) // Medya hazırlandıktan sonra hedef saniyeye atla
+                delay(350)
                 exoPlayer.seekTo(savedPos)
                 currentPos = savedPos
             }
@@ -326,7 +339,7 @@ fun FullScreenMediaPlayer(
         }
     }
 
-       // Kontroller açıldığında VOD ve Catchup yayınlarında odağı doğrudan zaman barına (Slider) ver
+    // Kontroller açıldığında VOD ve Catchup yayınlarında odağı doğrudan zaman barına (Slider) ver
     LaunchedEffect(showControls, activeDialog) {
         if (showControls && activeDialog == null) {
             delay(80)
@@ -346,6 +359,11 @@ fun FullScreenMediaPlayer(
             .background(Color.Black)
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
+                    val maxDur = when {
+                        duration > 0L -> duration
+                        catchupDurationMs > 0L -> catchupDurationMs
+                        else -> 3 * 60 * 60_000L
+                    }
                     when (event.key) {
                         Key.DirectionUp, Key.ChannelUp -> {
                             if (!showControls && isLiveTv && !isCatchup) { onChannelUp(); true } else { touchOsd(); false }
@@ -355,10 +373,8 @@ fun FullScreenMediaPlayer(
                         }
                         Key.DirectionLeft -> {
                             if (!showControls && (!isLiveTv || isCatchup)) {
-                                val target = (exoPlayer.currentPosition - 15_000L).coerceAtLeast(0L)
-                                exoPlayer.seekTo(target)
-                                currentPos = target
-                                touchOsd()
+                                val basePos = if (isCatchup) currentPos else exoPlayer.currentPosition
+                                performSeek((basePos - 15_000L).coerceAtLeast(0L), maxDur)
                                 true
                             } else if (!showControls && hasCatchupSupport) {
                                 onPreviousProgram()
@@ -371,15 +387,8 @@ fun FullScreenMediaPlayer(
                         }
                         Key.DirectionRight -> {
                             if (!showControls && (!isLiveTv || isCatchup)) {
-                                val maxDur = when {
-                                    duration > 0L -> duration
-                                    catchupDurationMs > 0L -> catchupDurationMs
-                                    else -> 3 * 60 * 60_000L
-                                }
-                                val target = (exoPlayer.currentPosition + 15_000L).coerceIn(0L, maxDur)
-                                exoPlayer.seekTo(target)
-                                currentPos = target
-                                touchOsd()
+                                val basePos = if (isCatchup) currentPos else exoPlayer.currentPosition
+                                performSeek((basePos + 15_000L).coerceIn(0L, maxDur), maxDur)
                                 true
                             } else if (!showControls && isCatchup) {
                                 onNextProgram()
