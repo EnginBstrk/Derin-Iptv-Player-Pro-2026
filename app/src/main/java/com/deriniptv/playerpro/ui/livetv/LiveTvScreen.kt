@@ -441,7 +441,8 @@ fun LiveTvScreen(
             }
     ) {
         when {
-                      isFullscreen -> {
+                              when {
+            isFullscreen -> {
                 FullScreenMediaPlayer(
                     exoPlayer = exoPlayer,
                     title = selectedChannel?.name ?: "Canlı Yayın",
@@ -450,24 +451,6 @@ fun LiveTvScreen(
                     hasCatchupSupport = selectedChannel?.hasCatchup == true,
                     isCatchup = activeCatchupTitle != null,
                     catchupDurationMs = activeCatchupDurationMs,
-                    aspectRatioMode = aspectRatioMode,
-                    onChannelUp = { switchChannel(-1) },
-                    onChannelDown = { switchChannel(1) },
-                    onPreviousProgram = { playPreviousCatchupProgram() },
-                    onNextProgram = { playNextCatchupProgram() },
-                    onReturnToLive = { returnToLiveStream() },
-                    onOpenCatchupGuide = {
-                        isFullscreen = false
-                        openCatchupForSelectedChannel()
-                    },
-                    onOpenMenu = { showRightDrawer = true },
-                    onExitFullscreen = {
-                        isFullscreen = false
-                        exoPlayer.playWhenReady = true
-                        focusColumn(2)
-                    }
-                )
-            }
                     aspectRatioMode = aspectRatioMode,
                     onChannelUp = { switchChannel(-1) },
                     onChannelDown = { switchChannel(1) },
