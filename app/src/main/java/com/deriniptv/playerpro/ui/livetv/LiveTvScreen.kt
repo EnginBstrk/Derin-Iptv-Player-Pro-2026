@@ -630,7 +630,8 @@ fun LiveTvScreen(
         }
     }
 }
-
+}
+            
 private data class NavTabItem(val id: String, val label: String, val icon: ImageVector)
 
 private val LeftNavTabs = listOf(
