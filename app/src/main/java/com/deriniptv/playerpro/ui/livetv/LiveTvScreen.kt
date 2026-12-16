@@ -749,7 +749,7 @@ private fun PortraitLiveTvBody(
                 .clip(RoundedCornerShape(12.dp))
                 .clickable { onToggleFullscreen() }
         ) {
-            AndroidView(
+                       AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
                         useController = false
@@ -767,9 +767,7 @@ private fun PortraitLiveTvBody(
                     }
                     exoPlayer.playWhenReady = true
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (isPortrait) 200.dp else 220.dp)
+                modifier = Modifier.fillMaxSize()
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
