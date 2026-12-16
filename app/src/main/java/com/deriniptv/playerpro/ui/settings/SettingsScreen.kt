@@ -302,7 +302,7 @@ fun SettingsScreen(
             }
         }
     }
-
+    
     if (showHideGroupsDialog) {
         val allGroups = remember(liveCategories, vodCategories, seriesCategories) {
             buildList {
