@@ -1091,10 +1091,10 @@ private fun LandscapeLiveTvBody(
                             false
                         }
                     }
-                    .focusable()
+                                        .focusable()
                     .clickable { onToggleFullscreen() }
             ) {
-                               AndroidView(
+                AndroidView(
                     factory = { ctx ->
                         PlayerView(ctx).apply {
                             player = exoPlayer
@@ -1115,62 +1115,39 @@ private fun LandscapeLiveTvBody(
                     },
                     modifier = Modifier.fillMaxSize()
                 )
-        .fillMaxWidth()
-        .height(if (isPortrait) 200.dp else 220.dp)
-    )
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.38f)
+                    .weight(0.32f)
                     .background(CardDarkBlue, RoundedCornerShape(10.dp))
                     .padding(12.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.Center
             ) {
-                Column {
-                    Text(
-                        text = selectedChannel?.name ?: "Kanal Seçilmedi",
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Şu An: $nowProgramText",
-                        color = AquaAccent,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Sonraki: $nextProgramText",
-                        color = TextSecondary,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    var favFocused by remember { mutableStateOf(false) }
-                    Box(
-                        modifier = Modifier
-                            .background(if (favFocused) AquaAccent.copy(alpha = 0.3f) else SidebarDarkBlue, RoundedCornerShape(8.dp))
-                            .border(1.dp, if (favFocused) AquaAccent else Color.Transparent, RoundedCornerShape(8.dp))
-                            .onFocusChanged { favFocused = it.isFocused }
-                            .focusable()
-                            .clickable { onToggleFavorite() }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = if (isFavorite) "★ Favorilerde" else "☆ Favori Ekle",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+                Text(
+                    text = selectedChannel?.name ?: "Kanal Seçilmedi",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Şu An: $nowProgramText",
+                    color = AquaAccent,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Sonraki: $nextProgramText",
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
