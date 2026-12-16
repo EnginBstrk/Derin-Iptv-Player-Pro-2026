@@ -200,56 +200,69 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(16.dp))
 
         Column(modifier = Modifier.weight(if (isPortrait) 0.62f else 0.68f).fillMaxHeight()) {
             Text(selectedCategory, color = Color.White, fontSize = if (isPortrait) 20.sp else 26.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(14.dp))
             val currentOptions = settingsMap[selectedCategory] ?: emptyList()
 
+            val livePrefsState = remember {
+                mutableStateMapOf<String, Any>().apply {
+                    settingsMap.values.flatten().forEach { opt ->
+                        if (opt.key.isNotEmpty()) {
+                            put(
+                                opt.key,
+                                if (opt.isToggle) prefs.getSafeBoolean(opt.key, true)
+                                else prefs.getSafeString(opt.key, opt.defaultValue)
+                            )
+                        }
+                    }
+                }
+            }
+
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                               items(currentOptions, key = { "${selectedCategory}_${it.key}" }) { opt ->
+                items(currentOptions, key = { "${selectedCategory}_${it.key}" }) { opt ->
                     var isFocused by remember { mutableStateOf(false) }
-                    
-                    // Değeri doğrudan SharedPreferences'tan oku ve state'i senkronize tut
-                    var toggleState by remember(selectedCategory, opt.key) {
-                        mutableStateOf(prefs.getSafeBoolean(opt.key, true))
-                    }
-                    var currentChoice by remember(selectedCategory, opt.key) {
-                        mutableStateOf(prefs.getSafeString(opt.key, opt.defaultValue))
-                    }
+
+                    val currentBool = (livePrefsState[opt.key] as? Boolean) ?: prefs.getSafeBoolean(opt.key, true)
+                    val currentStr = (livePrefsState[opt.key] as? String) ?: prefs.getSafeString(opt.key, opt.defaultValue)
 
                     val applyAction = {
                         when {
                             opt.key == "edit_login" -> onEditLogin()
                             opt.key == "hide_groups" -> showHideGroupsDialog = true
                             opt.key == "backup" -> {
-                                currentChoice = "Yedeklendi ✓"
-                                prefs.edit().putString(opt.key, currentChoice).commit()
+                                livePrefsState[opt.key] = "Yedeklendi ✓"
+                                prefs.edit().putString(opt.key, "Yedeklendi ✓").commit()
                                 Toast.makeText(context, "Ayarlar yedeklendi", Toast.LENGTH_SHORT).show()
                             }
                             opt.isToggle -> {
-                                val newValue = !toggleState
-                                toggleState = newValue
-                                prefs.edit().putBoolean(opt.key, newValue).commit()
+                                val nextBool = !currentBool
+                                livePrefsState[opt.key] = nextBool
+                                val saved = prefs.edit().putBoolean(opt.key, nextBool).commit()
                                 if (opt.key == "epg_enabled") {
                                     XtreamRepository.clearEpgCache()
                                 }
                                 Toast.makeText(
                                     context,
-                                    "${opt.title}: ${if (newValue) "Açık" else "Kapalı"}",
+                                    if (saved) "${opt.title}: ${if (nextBool) "Açık" else "Kapalı"}" else "Kayıt hatası!",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
                             opt.choices.isNotEmpty() -> {
-                                val idx = opt.choices.indexOf(currentChoice).coerceAtLeast(0)
-                                val next = opt.choices[(idx + 1) % opt.choices.size]
-                                currentChoice = next
-                                prefs.edit().putString(opt.key, next).commit()
+                                val idx = opt.choices.indexOf(currentStr).coerceAtLeast(0)
+                                val nextStr = opt.choices[(idx + 1) % opt.choices.size]
+                                livePrefsState[opt.key] = nextStr
+                                val saved = prefs.edit().putString(opt.key, nextStr).commit()
                                 if (opt.key == "epg_cache" || opt.key == "epg_days") {
                                     XtreamRepository.clearEpgCache()
                                 }
-                                Toast.makeText(context, "${opt.title}: $next", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (saved) "${opt.title}: $nextStr" else "Kayıt hatası!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }
                     }
@@ -282,8 +295,8 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         if (opt.isToggle) {
                             Switch(
-                                checked = toggleState,
-                                onCheckedChange = null, // Tıklamayı üstteki Row yönetir, çakışmayı önler
+                                checked = currentBool,
+                                onCheckedChange = null,
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
                                     checkedTrackColor = AquaAccent
@@ -291,7 +304,7 @@ fun SettingsScreen(
                             )
                         } else {
                             Text(
-                                text = currentChoice,
+                                text = currentStr,
                                 color = AquaAccent,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
