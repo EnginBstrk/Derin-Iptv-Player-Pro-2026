@@ -217,33 +217,61 @@ fun SettingsScreen(
                         mutableStateOf(prefs.getSafeString(opt.key, opt.defaultValue))
                     }
 
+                                       val handleOptionClick = {
+                        when {
+                            opt.key == "edit_login" -> onEditLogin()
+                            opt.key == "hide_groups" -> showHideGroupsDialog = true
+                            opt.key == "backup" -> {
+                                currentChoice = "Yedeklendi ✓"
+                                prefs.edit().putString(opt.key, currentChoice).commit()
+                                Toast.makeText(context, "Ayarlar yedeklendi", Toast.LENGTH_SHORT).show()
+                            }
+                            opt.isToggle -> {
+                                toggleState = !toggleState
+                                prefs.edit().putBoolean(opt.key, toggleState).commit()
+                                if (opt.key == "epg_enabled") {
+                                    XtreamRepository.clearEpgCache()
+                                    Toast.makeText(
+                                        context,
+                                        if (toggleState) "Program rehberi (EPG) aktif edildi" else "Program rehberi (EPG) kapatıldı",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                            opt.choices.isNotEmpty() -> {
+                                val idx = opt.choices.indexOf(currentChoice).coerceAtLeast(0)
+                                val next = opt.choices[(idx + 1) % opt.choices.size]
+                                currentChoice = next
+                                prefs.edit().putString(opt.key, next).commit()
+                                if (opt.key == "epg_cache" || opt.key == "epg_days") {
+                                    XtreamRepository.clearEpgCache()
+                                }
+                                Toast.makeText(context, "${opt.title}: $next", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(if (isFocused) FocusedBlue else CardDarkBlue.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
                             .onFocusChanged { isFocused = it.isFocused }
-                            .focusable()                            .clickable {
-                                when {
-                                    opt.key == "edit_login" -> onEditLogin()
-                                    opt.key == "hide_groups" -> showHideGroupsDialog = true
-                                    opt.key == "backup" -> {
-                                        currentChoice = "Yedeklendi ✓"
-                                        prefs.edit().putString(opt.key, currentChoice).apply()
-                                        Toast.makeText(context, "Ayarlar yedeklendi", Toast.LENGTH_SHORT).show()
-                                    }
-                                    opt.isToggle -> {
-                                        toggleState = !toggleState
-                                        prefs.edit().putBoolean(opt.key, toggleState).apply()
-                                        if (opt.key == "epg_enabled") {
-                                            XtreamRepository.clearEpgCache()
-                                            Toast.makeText(
-                                                context,
-                                                if (toggleState) "Program rehberi (EPG) aktif edildi" else "Program rehberi (EPG) kapatıldı",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    }
+                            .onKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyUp &&
+                                    (event.key == Key.DirectionCenter || event.key == Key.Enter)
+                                ) {
+                                    handleOptionClick()
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            .focusable()
+                            .clickable { handleOptionClick() }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                                     opt.choices.isNotEmpty() -> {
                                         val idx = opt.choices.indexOf(currentChoice).coerceAtLeast(0)
                                         val next = opt.choices[(idx + 1) % opt.choices.size]
