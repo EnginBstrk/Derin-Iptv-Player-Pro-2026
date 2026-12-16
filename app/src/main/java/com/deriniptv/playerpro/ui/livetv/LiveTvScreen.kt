@@ -694,9 +694,26 @@ private fun PortraitLiveTvBody(
                 .clickable { onToggleFullscreen() }
         ) {
             AndroidView(
-                factory = { ctx -> PlayerView(ctx).apply { player = exoPlayer; useController = false } },
-                modifier = Modifier.fillMaxSize()
-            )
+    factory = { ctx ->
+        PlayerView(ctx).apply {
+            useController = false
+            keepScreenOn = true
+            player = exoPlayer
+        }
+    },
+    update = { view ->
+        if (view.player != exoPlayer) {
+            view.player = exoPlayer
+        }
+        exoPlayer.volume = 1f
+        if (exoPlayer.playbackState == Player.STATE_IDLE) {
+            exoPlayer.prepare()
+        }
+        exoPlayer.playWhenReady = true
+    },
+    modifier = Modifier
+        .fillMaxWidth()
+        .height(if (isPortrait) 200.dp else 220.dp)
         }
         Spacer(modifier = Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1030,22 +1047,27 @@ private fun LandscapeLiveTvBody(
                     .clickable { onToggleFullscreen() }
             ) {
                 AndroidView(
-                    factory = { ctx ->
-                        PlayerView(ctx).apply {
-                            player = exoPlayer
-                            useController = false
-                            setShutterBackgroundColor(android.graphics.Color.BLACK)
-                            (videoSurfaceView as? android.view.SurfaceView)?.setZOrderMediaOverlay(true)
-                        }
-                    },
-                    update = { view ->
-                        view.player = exoPlayer
-                        view.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
+    factory = { ctx ->
+        PlayerView(ctx).apply {
+            useController = false
+            keepScreenOn = true
+            player = exoPlayer
+        }
+    },
+    update = { view ->
+        if (view.player != exoPlayer) {
+            view.player = exoPlayer
+        }
+        exoPlayer.volume = 1f
+        if (exoPlayer.playbackState == Player.STATE_IDLE) {
+            exoPlayer.prepare()
+        }
+        exoPlayer.playWhenReady = true
+    },
+    modifier = Modifier
+        .fillMaxWidth()
+        .height(if (isPortrait) 200.dp else 220.dp)
+    )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
