@@ -441,7 +441,6 @@ fun LiveTvScreen(
             }
     ) {
         when {
-                              when {
             isFullscreen -> {
                 FullScreenMediaPlayer(
                     exoPlayer = exoPlayer,
