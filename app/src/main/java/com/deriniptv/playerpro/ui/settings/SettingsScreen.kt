@@ -36,8 +36,64 @@ import androidx.compose.ui.window.DialogProperties
 import com.deriniptv.playerpro.data.repository.CategoryItem
 import com.deriniptv.playerpro.data.repository.XtreamRepository
 import com.deriniptv.playerpro.ui.theme.*
+import org.json.JSONObject
+import java.io.File
 
 const val PREFS_NAME = "derin_iptv_prefs"
+
+object SettingsStorage {
+    private fun getFile(context: Context): File = File(context.applicationContext.filesDir, "derin_settings_v2.json")
+
+    fun loadAll(context: Context): Map<String, Any> {
+        val result = mutableMapOf<String, Any>()
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.all.forEach { (k, v) -> if (v != null) result[k] = v }
+
+        try {
+            val file = getFile(context)
+            if (file.exists()) {
+                val json = JSONObject(file.readText())
+                val keys = json.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    result[k] = json.get(k)
+                }
+            }
+        } catch (_: Exception) {}
+        return result
+    }
+
+    fun saveAll(context: Context, values: Map<String, Any>): Boolean {
+        return try {
+            val appCtx = context.applicationContext
+            val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val editor = prefs.edit()
+            val json = JSONObject()
+
+            values.forEach { (k, v) ->
+                when (v) {
+                    is Boolean -> {
+                        editor.putBoolean(k, v)
+                        json.put(k, v)
+                    }
+                    is String -> {
+                        editor.putString(k, v)
+                        json.put(k, v)
+                    }
+                    is Int -> {
+                        editor.putInt(k, v)
+                        json.put(k, v)
+                    }
+                }
+            }
+            val prefOk = editor.commit()
+            getFile(appCtx).writeText(json.toString())
+            prefOk
+        } catch (_: Exception) {
+            false
+        }
+    }
+}
 
 data class SettingOption(
     val key: String = "",
@@ -48,25 +104,6 @@ data class SettingOption(
     val choices: List<String> = emptyList(),
     val defaultValue: String = ""
 )
-
-private fun SharedPreferences.getSafeBoolean(key: String, default: Boolean): Boolean {
-    return try {
-        if (!contains(key)) default else getBoolean(key, default)
-    } catch (_: Exception) {
-        edit().remove(key).commit()
-        default
-    }
-}
-
-private fun SharedPreferences.getSafeString(key: String, default: String): String {
-    return try {
-        getString(key, default) ?: default
-    } catch (_: Exception) {
-        val fallback = all[key]?.toString() ?: default
-        edit().putString(key, fallback).commit()
-        fallback
-    }
-}
 
 @Composable
 fun SettingsScreen(
@@ -83,6 +120,7 @@ fun SettingsScreen(
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
     var showHideGroupsDialog by remember { mutableStateOf(false) }
+    var hasUnsavedChanges by remember { mutableStateOf(false) }
     var hiddenGroupIds by remember {
         mutableStateOf<Set<String>>(
             HashSet(prefs.getStringSet("hidden_group_ids", emptySet()) ?: emptySet())
@@ -145,43 +183,38 @@ fun SettingsScreen(
                 SettingOption("sub_lang", "Tercih edilen altyazı dili", "Altyazıların açıldığı dil", choices = listOf("Türkçe", "İngilizce", "Kapalı"), defaultValue = "Türkçe")
             ),
             "Uzaktan kumanda" to listOf(
-                SettingOption("remote_ch", "Kanal değiştirme", "Tam ekranken yukarı ve aşağı tuşları", isToggle = true, defaultBool = true),
-                SettingOption("remote_ok", "OK'a basılı tut", "Uzun basma kısayolu", choices = listOf("Menü", "Favoriye Ekle", "Kanal Bilgisi"), defaultValue = "Menü"),
-                SettingOption("remote_back", "Geri tam ekrana döner", "Her ekrandan oynatılana dön", isToggle = true, defaultBool = false)
-            ),
-            "Ebeveyn kontrolü" to listOf(
-                SettingOption("parental_lock", "Ebeveyn kontrolü", "Yetişkin kanallarını PIN koduyla gizle", isToggle = true, defaultBool = false),
-                SettingOption("parental_pin", "PIN kodunu değiştir", "4 haneli güvenlik şifresi belirle", choices = listOf("0000", "1234", "2026"), defaultValue = "0000")
-            ),
-            "Yedekleme ve paylaşma" to listOf(
-                SettingOption("backup", "Yerel ağ yedeği", "Ayarları ve favorileri yedekle", choices = listOf("Başlat >", "Yedeklendi ✓"), defaultValue = "Başlat >")
-            ),
-            "Gelişmiş" to listOf(
-                SettingOption(
-                    "buffer",
-                    "Arabellek (Buffer)",
-                    "Küçük hızlı geçer, büyük daha istikrarlıdır",
-                    choices = listOf("Otomatik", "Düşük (5 sn)", "Normal (15 sn)", "Yüksek (30 sn)", "Maksimum (50 sn)"),
-                    defaultValue = "Otomatik"
-                ),
-                SettingOption("auto_reconnect", "Canlı TV'yi yeniden bağla", "Kesilen kanalı otomatik yeniden dene", isToggle = true),
-                SettingOption("reload_sec", "Donan kanalı yeniden yükle", "Bu kadar süre takıldıktan sonra", choices = listOf("5 sn", "10 sn", "15 sn", "20 sn"), defaultValue = "10 sn"),
-                SettingOption("version", "Sürüm Bilgisi", "Derin İptv Player Pro 2026", choices = listOf("v2026.1.0"), defaultValue = "v2026.1.0")
-            )
-        )
-    }
-
-    val livePrefsState = remember {
+val livePrefsState = remember {
+        val savedDiskMap = SettingsStorage.loadAll(appContext)
         mutableStateMapOf<String, Any>().apply {
             settingsMap.values.flatten().forEach { opt ->
                 if (opt.key.isNotEmpty()) {
-                    put(
-                        opt.key,
-                        if (opt.isToggle) prefs.getSafeBoolean(opt.key, true)
-                        else prefs.getSafeString(opt.key, opt.defaultValue)
-                    )
+                    val existing = savedDiskMap[opt.key]
+                    if (opt.isToggle) {
+                        put(opt.key, (existing as? Boolean) ?: opt.defaultBool)
+                    } else {
+                        put(opt.key, (existing?.toString()) ?: opt.defaultValue)
+                    }
                 }
             }
+        }
+    }
+
+    fun persistAndExit(exitAfter: Boolean = false) {
+        val ok = SettingsStorage.saveAll(appContext, livePrefsState.toMap())
+        hasUnsavedChanges = false
+        Toast.makeText(
+            context,
+            if (ok) "✓ Tüm ayarlar kalıcı olarak kaydedildi!" else "Ayarlar kaydedilemedi!",
+            Toast.LENGTH_SHORT
+        ).show()
+        if (exitAfter) onBack()
+    }
+
+    BackHandler {
+        if (showHideGroupsDialog) {
+            showHideGroupsDialog = false
+        } else {
+            persistAndExit(exitAfter = true)
         }
     }
 
@@ -191,11 +224,47 @@ fun SettingsScreen(
             .background(MainBackgroundGradient)
             .padding(if (isPortrait) 14.dp else 28.dp)
     ) {
-                Column(modifier = Modifier.weight(if (isPortrait) 0.38f else 0.32f).fillMaxHeight()) {
+        Column(modifier = Modifier.weight(if (isPortrait) 0.38f else 0.32f).fillMaxHeight()) {
             Text("DERİN IPTV PRO 2026", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text("Ayarlar", color = Color.White, fontSize = if (isPortrait) 24.sp else 32.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(14.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Belirgin Kaydet ve Çık Butonu (Kumandayla odaklanabilir)
+            var saveBtnFocused by remember { mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        color = when {
+                            saveBtnFocused -> Color(0xFF22C55E)
+                            hasUnsavedChanges -> Color(0xFF16A34A)
+                            else -> Color(0xFF0F766E)
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    .border(
+                        width = if (saveBtnFocused) 2.dp else 1.dp,
+                        color = if (saveBtnFocused) Color.White else AquaAccent,
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    .onFocusChanged { saveBtnFocused = it.isFocused }
+                    .clickable { persistAndExit(exitAfter = true) }
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (hasUnsavedChanges) "💾 Değişiklikleri Kaydet" else "✓ Kaydet ve Çık",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 itemsIndexed(categories) { idx, category ->
                     var isFocused by remember { mutableStateOf(false) }
                     val isSelected = selectedCategory == category
@@ -238,8 +307,8 @@ fun SettingsScreen(
                 items(currentOptions, key = { "${selectedCategory}_${it.key}" }) { opt ->
                     var isFocused by remember { mutableStateOf(false) }
 
-                    val currentBool = (livePrefsState[opt.key] as? Boolean) ?: prefs.getSafeBoolean(opt.key, true)
-                    val currentStr = (livePrefsState[opt.key] as? String) ?: prefs.getSafeString(opt.key, opt.defaultValue)
+                    val currentBool = (livePrefsState[opt.key] as? Boolean) ?: opt.defaultBool
+                    val currentStr = (livePrefsState[opt.key] as? String) ?: opt.defaultValue
 
                     val applyAction = {
                         when {
@@ -247,35 +316,28 @@ fun SettingsScreen(
                             opt.key == "hide_groups" -> showHideGroupsDialog = true
                             opt.key == "backup" -> {
                                 livePrefsState[opt.key] = "Yedeklendi ✓"
-                                prefs.edit().putString(opt.key, "Yedeklendi ✓").commit()
+                                hasUnsavedChanges = true
+                                SettingsStorage.saveAll(appContext, livePrefsState.toMap())
                                 Toast.makeText(context, "Ayarlar yedeklendi", Toast.LENGTH_SHORT).show()
                             }
                             opt.isToggle -> {
                                 val nextBool = !currentBool
                                 livePrefsState[opt.key] = nextBool
-                                val saved = prefs.edit().putBoolean(opt.key, nextBool).commit()
+                                hasUnsavedChanges = true
+                                SettingsStorage.saveAll(appContext, livePrefsState.toMap())
                                 if (opt.key == "epg_enabled") {
                                     XtreamRepository.clearEpgCache()
                                 }
-                                Toast.makeText(
-                                    context,
-                                    if (saved) "${opt.title}: ${if (nextBool) "Açık" else "Kapalı"}" else "Kayıt hatası!",
-                                    Toast.LENGTH_SHORT
-                                ).show()
                             }
                             opt.choices.isNotEmpty() -> {
                                 val idx = opt.choices.indexOf(currentStr).coerceAtLeast(0)
                                 val nextStr = opt.choices[(idx + 1) % opt.choices.size]
                                 livePrefsState[opt.key] = nextStr
-                                val saved = prefs.edit().putString(opt.key, nextStr).commit()
+                                hasUnsavedChanges = true
+                                SettingsStorage.saveAll(appContext, livePrefsState.toMap())
                                 if (opt.key == "epg_cache" || opt.key == "epg_days") {
                                     XtreamRepository.clearEpgCache()
                                 }
-                                Toast.makeText(
-                                    context,
-                                    if (saved) "${opt.title}: $nextStr" else "Kayıt hatası!",
-                                    Toast.LENGTH_SHORT
-                                ).show()
                             }
                         }
                     }
@@ -318,7 +380,7 @@ fun SettingsScreen(
         }
     }
 
-    if (showHideGroupsDialog) {
+        if (showHideGroupsDialog) {
         val allGroups = remember(liveCategories, vodCategories, seriesCategories) {
             buildList {
                 liveCategories.filter { it.id != "ALL" }.forEach { add("Canlı TV • ${it.name}" to "LIVE_${it.id}") }
@@ -339,7 +401,6 @@ fun SettingsScreen(
         )
     }
 }
-
 @Composable
 private fun HideGroupsDialog(
     groups: List<Pair<String, String>>,
@@ -455,4 +516,3 @@ private fun HideGroupsDialog(
         }
     }
 }
- 
