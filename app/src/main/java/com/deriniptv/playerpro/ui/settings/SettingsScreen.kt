@@ -191,7 +191,7 @@ fun SettingsScreen(
             .background(MainBackgroundGradient)
             .padding(if (isPortrait) 14.dp else 28.dp)
     ) {
-        Column(modifier = Modifier.weight(if (isPortrait) 0.38f else 0.32f).fillMaxHeight()) {
+                Column(modifier = Modifier.weight(if (isPortrait) 0.38f else 0.32f).fillMaxHeight()) {
             Text("DERİN IPTV PRO 2026", color = AquaAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text("Ayarlar", color = Color.White, fontSize = if (isPortrait) 24.sp else 32.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(14.dp))
@@ -223,51 +223,16 @@ fun SettingsScreen(
                             fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Normal
                         )
                     }
-                            .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
-                            .onFocusChanged { isFocused = it.isFocused }
-                            .clickable { selectedCategory = category }
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                    )
-                                if (ev.type == KeyEventType.KeyUp && (ev.key == Key.DirectionCenter || ev.key == Key.Enter)) {
-                                    selectedCategory = category
-                                    true
-                                } else false
-                            }
-                            .focusable()
-                            .clickable { selectedCategory = category }
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                    ) {
-                        Text(
-                            text = category,
-                            color = Color.White,
-                            fontSize = if (isPortrait) 14.sp else 16.sp,
-                            fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
                 }
             }
         }
 
-                Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(16.dp))
 
         Column(modifier = Modifier.weight(if (isPortrait) 0.62f else 0.68f).fillMaxHeight()) {
             Text(selectedCategory, color = Color.White, fontSize = if (isPortrait) 20.sp else 26.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(14.dp))
             val currentOptions = settingsMap[selectedCategory] ?: emptyList()
-
-            val livePrefsState = remember {
-                mutableStateMapOf<String, Any>().apply {
-                    settingsMap.values.flatten().forEach { opt ->
-                        if (opt.key.isNotEmpty()) {
-                            put(
-                                opt.key,
-                                if (opt.isToggle) prefs.getSafeBoolean(opt.key, true)
-                                else prefs.getSafeString(opt.key, opt.defaultValue)
-                            )
-                        }
-                    }
-                }
-            }
 
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(currentOptions, key = { "${selectedCategory}_${it.key}" }) { opt ->
@@ -315,7 +280,7 @@ fun SettingsScreen(
                         }
                     }
 
-                     Row(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(if (isFocused) FocusedBlue else CardDarkBlue.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
@@ -325,7 +290,6 @@ fun SettingsScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-
                         Column(modifier = Modifier.weight(1f)) {
                             Text(opt.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Text(opt.description, color = TextSecondary, fontSize = 12.sp)
@@ -353,7 +317,7 @@ fun SettingsScreen(
             }
         }
     }
-    
+
     if (showHideGroupsDialog) {
         val allGroups = remember(liveCategories, vodCategories, seriesCategories) {
             buildList {
@@ -365,7 +329,7 @@ fun SettingsScreen(
         HideGroupsDialog(
             groups = allGroups,
             hiddenIds = hiddenGroupIds,
-                       onToggleGroup = { groupKey ->
+            onToggleGroup = { groupKey ->
                 val updated = HashSet<String>(hiddenGroupIds)
                 if (updated.contains(groupKey)) updated.remove(groupKey) else updated.add(groupKey)
                 hiddenGroupIds = updated
