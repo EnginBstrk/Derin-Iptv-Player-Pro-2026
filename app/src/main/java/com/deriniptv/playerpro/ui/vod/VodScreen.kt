@@ -247,7 +247,12 @@ fun VodScreen(
         }
     }
 
-    DisposableEffect(Unit) {
+           DisposableEffect(Unit) {
+        onDispose { exoPlayer.release() }
+    }
+
+    BackHandler {
+
 Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
