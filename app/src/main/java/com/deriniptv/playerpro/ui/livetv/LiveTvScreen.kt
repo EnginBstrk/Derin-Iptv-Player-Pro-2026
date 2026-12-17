@@ -333,6 +333,48 @@ fun LiveTvScreen(
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
     }
+    val liveTimeshiftWindowMs = 4 * 60 * 60_000L // 4 saatlik geri sarma penceresi
+
+    fun seekTimeshiftFromSlider(targetMs: Long) {
+        val ch = selectedChannel ?: return
+        if (!ch.hasCatchup || serverUrl.isBlank() || ch.streamId <= 0) return
+
+        val nowMillis = System.currentTimeMillis()
+        // Eğer aktif bir Catch-Up programı izleniyorsa onun başlangıcından itibaren sar,
+        // canlı yayından direkt sola çekildiyse 4 saatlik pencereden hesapla
+        val targetEpochMs = if (activeCatchupTitle != null && activeCatchupStartMillis > 0L && activeCatchupDurationMs == liveTimeshiftWindowMs) {
+            (nowMillis - liveTimeshiftWindowMs) + targetMs
+        } else if (activeCatchupTitle != null && activeCatchupStartMillis > 0L) {
+            activeCatchupStartMillis + targetMs
+        } else {
+            (nowMillis - liveTimeshiftWindowMs) + targetMs
+        }
+
+        // Kullanıcı çubuğu en sağa (Canlı noktasına - son 20 saniye içine) çektiyse Canlı Yayına dön
+        if (targetEpochMs >= nowMillis - 20_000L) {
+            returnToLiveStream()
+            return
+        }
+
+        val remainingMinutes = ((nowMillis - targetEpochMs) / 60_000L).toInt().coerceIn(5, 240)
+        val timeshiftFormat = java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US)
+        val displayFormat = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        val startParam = timeshiftFormat.format(java.util.Date(targetEpochMs))
+
+        var cleanUrl = serverUrl.trim()
+        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
+        val baseUrl = cleanUrl.trimEnd('/')
+        val ext = prefs.getString("catchup_format", "ts") ?: "ts"
+
+        val timeshiftUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/$remainingMinutes/$startParam/${ch.streamId}.$ext"
+        activeCatchupStartMillis = nowMillis - liveTimeshiftWindowMs
+        activeCatchupDurationMs = liveTimeshiftWindowMs
+        activeCatchupTitle = "⏪ GERİ SARILDI (${displayFormat.format(java.util.Date(targetEpochMs))} yayını)"
+
+        exoPlayer.setMediaItem(MediaItem.fromUri(timeshiftUrl))
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
+    }
 
     fun playPreviousCatchupProgram() {
         val ch = selectedChannel ?: return
@@ -441,15 +483,16 @@ fun LiveTvScreen(
             }
     ) {
         when {
-            isFullscreen -> {
+                       isFullscreen -> {
                 FullScreenMediaPlayer(
                     exoPlayer = exoPlayer,
                     title = selectedChannel?.name ?: "Canlı Yayın",
                     subtitle = activeCatchupTitle ?: liveNowProgram,
                     isLiveTv = activeCatchupTitle == null,
-                    hasCatchupSupport = selectedChannel?.hasCatchup == true,
+                    hasCatchupSupport = catchupEnabled && selectedChannel?.hasCatchup == true,
                     isCatchup = activeCatchupTitle != null,
-                    catchupDurationMs = activeCatchupDurationMs,
+                    catchupDurationMs = if (activeCatchupDurationMs > 0L) activeCatchupDurationMs else liveTimeshiftWindowMs,
+                    onSeekCatchup = { targetMs -> seekTimeshiftFromSlider(targetMs) },
                     aspectRatioMode = aspectRatioMode,
                     onChannelUp = { switchChannel(-1) },
                     onChannelDown = { switchChannel(1) },
