@@ -795,9 +795,10 @@ private fun PortraitLiveTvBody(
                         exoPlayer.playWhenReady = true
                         exoPlayer.play()
                     },
-                    modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize()
                 )
             }
+        }
         Spacer(modifier = Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LeftNavigationSidebar(
