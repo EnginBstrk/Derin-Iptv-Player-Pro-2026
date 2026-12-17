@@ -182,6 +182,7 @@ fun VodScreen(
         playingContentId = "series_${ep.id}"
         playingUrl = "$baseUrl/series/$username/$password/${ep.id}.${ep.extension}"
     }
+
     DisposableEffect(exoPlayer, currentEpisodeIndex, episodes) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -247,105 +248,7 @@ fun VodScreen(
     }
 
     DisposableEffect(Unit) {
-        onDispose { exoPlayer.release() }
-    }
-
-    BackHandler {
-        when {
-            nextEpisodeCountdown >= 0 -> nextEpisodeCountdown = -1
-            showRightDrawer -> showRightDrawer = false
-            playingUrl != null -> {
-                exoPlayer.stop()
-                playingUrl = null
-            }
-            selectedSeriesForEpisodes != null -> {
-                selectedSeriesForEpisodes = null
-                episodes = emptyList()
-                currentEpisodeIndex = -1
-            }
-            else -> onBack()
-        }
-    }
-
-    Box(modifier = Modifier.fillMaxSize().background(BgDarkBlue)) {
-        if (playingUrl != null) {
-            FullScreenMediaPlayer(
-                exoPlayer = exoPlayer,
-                title = playingTitle,
-                subtitle = title,
-                contentId = playingContentId,
-                isLiveTv = false,
-                aspectRatioMode = aspectRatioMode,
-                onOpenMenu = { showRightDrawer = true },
-                onExitFullscreen = {
-                    nextEpisodeCountdown = -1
-                    exoPlayer.stop()
-                    playingUrl = null
-                }
-            )
-
-            if (nextEpisodeCountdown > 0 && (currentEpisodeIndex + 1) < episodes.size) {
-                val nextEp = episodes[currentEpisodeIndex + 1]
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(24.dp)
-                        .background(Color(0xE60F172A), RoundedCornerShape(12.dp))
-                        .border(1.5.dp, AquaAccent, RoundedCornerShape(12.dp))
-                        .clickable { playEpisodeAt(currentEpisodeIndex + 1) }
-                        .padding(horizontal = 18.dp, vertical = 14.dp)
-                ) {
-                    Column {
-                        Text(
-                            text = "Sonraki bölüm ${nextEpisodeCountdown} sn içinde başlıyor...",
-                            color = AquaAccent,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = nextEp.title,
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Hemen Geç (OK) • İptal (Geri)",
-                            color = TextSecondary,
-                            fontSize = 11.sp
-                        )
-                    }
-                }
-            }
-
-            if (showRightDrawer) {
-                PlayerRightDrawer(
-                    headerTitle = playingTitle,
-                    headerSubtitle = title,
-                    items = listOf(DrawerMenuItem.RELOAD_STREAM, DrawerMenuItem.EXIT_PLAYER),
-                    onSelect = { menu ->
-                        when (menu) {
-                            DrawerMenuItem.RELOAD_STREAM -> {
-                                exoPlayer.prepare()
-                                exoPlayer.play()
-                                showRightDrawer = false
-                            }
-                            DrawerMenuItem.EXIT_PLAYER -> {
-                                nextEpisodeCountdown = -1
-                                showRightDrawer = false
-                                exoPlayer.stop()
-                                playingUrl = null
-                            }
-                            else -> showRightDrawer = false
-                        }
-                    },
-                    onDismiss = { showRightDrawer = false }
-                )
-            }
-        } else {
-            Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -408,14 +311,119 @@ fun VodScreen(
                                         if (isFocused) 1.5.dp else 0.dp,
                                         if (isFocused) AquaAccent else Color.Transparent,
                                         RoundedCornerShape(8.dp)
- if (selectedSeriesForEpisodes != null && playingUrl == null) {
+                                    )
+                                    .onFocusChanged { isFocused = it.isFocused }
+                                    .focusable()
+                                    .clickable { selectedCategoryId = cat.id }
+                                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = cat.name,
+                                    color = if (isSelected || isFocused) Color.White else TextSecondary,
+                                    fontSize = 13.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    val gridWeight = if (isPortrait) 0.66f else 0.76f
+
+                    if (selectedCategoryId == "RECENT" && filteredItems.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(gridWeight)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Henüz izlenen içerik yok.",
+                                color = TextSecondary,
+                                fontSize = 15.sp
+                            )
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(if (isPortrait) 2 else 4),
+                            modifier = Modifier
+                                .weight(gridWeight)
+                                .fillMaxHeight(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(filteredItems.take(500)) { item ->
+                                var isFocused by remember { mutableStateOf(false) }
+                                val itemKey = if (item.isSeries) "series_root_${item.id}" else "movie_${item.id}"
+                                val isWatched = watchedIds.contains(itemKey)
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(CardDarkBlue, RoundedCornerShape(10.dp))
+                                        .border(
+                                            if (isFocused) 2.dp else 1.dp,
+                                            if (isFocused) AquaAccent else Color(0xFF1E293B),
+                                            RoundedCornerShape(10.dp)
+                                        )
+                                        .onFocusChanged { isFocused = it.isFocused }
+                                        .focusable()
+                                        .clickable { openVodOrSeries(item) }
+                                        .padding(6.dp)
+                                ) {
+                                    Box(modifier = Modifier.fillMaxWidth().height(145.dp)) {
+                                        AsyncImage(
+                                            model = item.posterUrl,
+                                            contentDescription = item.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(Color(0xFF090D16))
+                                        )
+                                        if (isWatched) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(6.dp)
+                                                    .background(Color(0xCC0F172A), RoundedCornerShape(6.dp))
+                                                    .border(1.dp, AquaAccent, RoundedCornerShape(6.dp))
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    text = "✓ İzlendi",
+                                                    color = AquaAccent,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = item.title,
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (selectedSeriesForEpisodes != null && playingUrl == null) {
             val firstEpisodeFocus = remember { FocusRequester() }
             val closeButtonFocus = remember { FocusRequester() }
 
             val seasonsMap = remember(episodes) {
                 episodes.groupBy { ep ->
-                    val match = Regex("(?:S|Sezon|Season)\\s*0*(\\d+)", RegexOption.IGNORE_CASE).find(ep.title)
-                    match?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
+                    val match = Regex("(?:S|Sezon|Season)\\s*0*(\\d+)", RegexOption.IGNORE_CASE).find(ep.title)                     match?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
                 }.toSortedMap()
             }
             val seasonNumbers = remember(seasonsMap) { seasonsMap.keys.toList() }
@@ -588,7 +596,6 @@ fun VodScreen(
                             }
                         }
                         else -> {
-                                                  else -> {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(visibleEpisodes.size) { index ->
                                     val ep = visibleEpisodes[index]
@@ -645,4 +652,3 @@ fun VodScreen(
         }
     }
 }
-  
