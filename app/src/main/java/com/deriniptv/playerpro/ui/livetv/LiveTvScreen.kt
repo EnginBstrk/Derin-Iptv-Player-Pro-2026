@@ -335,23 +335,22 @@ fun LiveTvScreen(
     }
     val liveTimeshiftWindowMs = 4 * 60 * 60_000L // 4 saatlik geri sarma penceresi
 
-    fun seekTimeshiftFromSlider(targetMs: Long) {
+        fun seekTimeshiftFromSlider(targetMs: Long) {
         val ch = selectedChannel ?: return
         if (!ch.hasCatchup || serverUrl.isBlank() || ch.streamId <= 0) return
 
         val nowMillis = System.currentTimeMillis()
-        // Eğer aktif bir Catch-Up programı izleniyorsa onun başlangıcından itibaren sar,
-        // canlı yayından direkt sola çekildiyse 4 saatlik pencereden hesapla
-        val targetEpochMs = if (activeCatchupTitle != null && activeCatchupStartMillis > 0L && activeCatchupDurationMs == liveTimeshiftWindowMs) {
-            (nowMillis - liveTimeshiftWindowMs) + targetMs
-        } else if (activeCatchupTitle != null && activeCatchupStartMillis > 0L) {
-            activeCatchupStartMillis + targetMs
+        // İlk geri sarmada 4 saatlik pencerenin başlangıcını sabitle, sonraki 5 dk adımlarda aynı pencereyi kullan
+        val windowStartMs = if (activeCatchupTitle != null && activeCatchupStartMillis > 0L) {
+            activeCatchupStartMillis
         } else {
-            (nowMillis - liveTimeshiftWindowMs) + targetMs
+            nowMillis - liveTimeshiftWindowMs
         }
 
-        // Kullanıcı çubuğu en sağa (Canlı noktasına - son 20 saniye içine) çektiyse Canlı Yayına dön
-        if (targetEpochMs >= nowMillis - 20_000L) {
+        val targetEpochMs = windowStartMs + targetMs
+
+        // Çubuk en sağa (Canlı noktasına - son 2 dakikanın içine) geldiyse Canlı Yayına dön
+        if (targetEpochMs >= nowMillis - 2 * 60_000L) {
             returnToLiveStream()
             return
         }
@@ -367,7 +366,7 @@ fun LiveTvScreen(
         val ext = prefs.getString("catchup_format", "ts") ?: "ts"
 
         val timeshiftUrl = "$baseUrl/timeshift/${username.trim()}/${password.trim()}/$remainingMinutes/$startParam/${ch.streamId}.$ext"
-        activeCatchupStartMillis = nowMillis - liveTimeshiftWindowMs
+        activeCatchupStartMillis = windowStartMs
         activeCatchupDurationMs = liveTimeshiftWindowMs
         activeCatchupTitle = "⏪ GERİ SARILDI (${displayFormat.format(java.util.Date(targetEpochMs))} yayını)"
 
@@ -375,7 +374,7 @@ fun LiveTvScreen(
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
     }
-
+ 
     fun playPreviousCatchupProgram() {
         val ch = selectedChannel ?: return
         if (!ch.hasCatchup || serverUrl.isBlank() || ch.streamId <= 0) return
