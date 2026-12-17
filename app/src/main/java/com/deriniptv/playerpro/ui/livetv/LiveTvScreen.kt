@@ -165,8 +165,8 @@ fun LiveTvScreen(
     var liveNowProgram by remember { mutableStateOf("Canlı Yayın") }
     var liveNextProgram by remember { mutableStateOf("Sonraki Program") }
 
-    LaunchedEffect(baseChannels) {
-        if (baseChannels.isNotEmpty() && (selectedChannel == null || !baseChannels.contains(selectedChannel))) {
+        LaunchedEffect(channels, baseChannels) {
+        if (selectedChannel == null && baseChannels.isNotEmpty()) {
             selectedChannel = baseChannels.first()
         }
     }
@@ -235,9 +235,11 @@ fun LiveTvScreen(
                 if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) cleanUrl = "http://$cleanUrl"
                 val baseUrl = cleanUrl.trimEnd('/')
                 val streamUrl = "$baseUrl/live/$username/$password/${ch.streamId}.m3u8"
-                exoPlayer.setMediaItem(MediaItem.fromUri(streamUrl))
+                                exoPlayer.setMediaItem(MediaItem.fromUri(streamUrl))
+                exoPlayer.volume = 1f
                 exoPlayer.prepare()
                 exoPlayer.playWhenReady = true
+                exoPlayer.play()
 
                 if (epgEnabled) {
                     launch {
@@ -771,27 +773,31 @@ private fun PortraitLiveTvBody(
                 .clip(RoundedCornerShape(12.dp))
                 .clickable { onToggleFullscreen() }
         ) {
-                       AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        useController = false
-                        keepScreenOn = true
-                        player = exoPlayer
-                    }
-                },
-                update = { view ->
-                    if (view.player != exoPlayer) {
+                                 key(selectedChannel?.streamId) {
+                AndroidView(
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            player = exoPlayer
+                            useController = false
+                            keepScreenOn = true
+                            setShutterBackgroundColor(android.graphics.Color.BLACK)
+                            setBackgroundColor(android.graphics.Color.BLACK)
+                        }
+                    },
+                    update = { view ->
+                        view.player = null
                         view.player = exoPlayer
-                    }
-                    exoPlayer.volume = 1f
-                    if (exoPlayer.playbackState == Player.STATE_IDLE) {
-                        exoPlayer.prepare()
-                    }
-                    exoPlayer.playWhenReady = true
-                },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+                        view.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        exoPlayer.volume = 1f
+                        if (exoPlayer.playbackState == Player.STATE_IDLE) {
+                            exoPlayer.prepare()
+                        }
+                        exoPlayer.playWhenReady = true
+                        exoPlayer.play()
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         Spacer(modifier = Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LeftNavigationSidebar(
