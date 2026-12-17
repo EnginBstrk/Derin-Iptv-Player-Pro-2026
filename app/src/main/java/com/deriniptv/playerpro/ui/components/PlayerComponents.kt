@@ -286,13 +286,13 @@ fun FullScreenMediaPlayer(
         pendingCatchupSeekMs = null
     }
 
-       LaunchedEffect(exoPlayer, isCatchup, hasCatchupSupport) {
+          LaunchedEffect(exoPlayer, isCatchup, hasCatchupSupport) {
         while (true) {
             isPlaying = exoPlayer.isPlaying
             val playerPos = exoPlayer.currentPosition.coerceAtLeast(0L)
             currentPos = when {
-                isCatchup -> catchupOffsetMs + playerPos
-                isLiveTv && hasCatchupSupport -> liveWindowMs // Canlı yayında imleç en sağda (Canlı noktası)
+                isCatchup -> (catchupOffsetMs + playerPos).coerceIn(0L, catchupDurationMs.coerceAtLeast(liveWindowMs))
+                isLiveTv && hasCatchupSupport -> liveWindowMs // Canlı yayındayken imleç en sağda (04:00:00)
                 else -> playerPos
             }
             val rawDur = exoPlayer.duration
@@ -545,11 +545,18 @@ fun FullScreenMediaPlayer(
                                 )
                                 .focusRequester(timelineFocus)
                                 .onFocusChanged { isBarFocused = it.isFocused }
-                                .onPreviewKeyEvent { keyEvent ->
+                                                                .onPreviewKeyEvent { keyEvent ->
                                     if (keyEvent.type == KeyEventType.KeyDown) {
-                                        val now = System.currentTimeMillis()
-                                        val stepMs = if (now - lastKeyStepTime < 250L) 30_000L else 10_000L
-                                        lastKeyStepTime = now
+                                        val isTimeshiftMode = isCatchup || (isLiveTv && hasCatchupSupport)
+                                        // Canlı/Catch-Up zaman çubuğunda her basışta tam 5 dakika (300.000 ms) ileri/geri sar
+                                        val stepMs = if (isTimeshiftMode) {
+                                            5 * 60_000L
+                                        } else {
+                                            val now = System.currentTimeMillis()
+                                            val s = if (now - lastKeyStepTime < 250L) 30_000L else 10_000L
+                                            lastKeyStepTime = now
+                                            s
+                                        }
 
                                         when (keyEvent.key) {
                                             Key.DirectionDown -> {
@@ -558,14 +565,14 @@ fun FullScreenMediaPlayer(
                                                 true
                                             }
                                             Key.DirectionRight, Key.MediaFastForward -> {
-                                                val basePos = if (isCatchup) currentPos else exoPlayer.currentPosition
+                                                val basePos = if (isTimeshiftMode) currentPos else exoPlayer.currentPosition
                                                 val target = (basePos + stepMs).coerceIn(0L, totalDurationMs)
                                                 scrubPosMs = target
                                                 performSeek(target, totalDurationMs)
                                                 true
                                             }
                                             Key.DirectionLeft, Key.MediaRewind -> {
-                                                val basePos = if (isCatchup) currentPos else exoPlayer.currentPosition
+                                                val basePos = if (isTimeshiftMode) currentPos else exoPlayer.currentPosition
                                                 val target = (basePos - stepMs).coerceIn(0L, totalDurationMs)
                                                 scrubPosMs = target
                                                 performSeek(target, totalDurationMs)
