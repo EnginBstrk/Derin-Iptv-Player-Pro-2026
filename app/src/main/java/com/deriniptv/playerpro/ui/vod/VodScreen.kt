@@ -247,13 +247,106 @@ fun VodScreen(
         }
     }
 
-           DisposableEffect(Unit) {
+               DisposableEffect(Unit) {
         onDispose { exoPlayer.release() }
     }
 
     BackHandler {
+        when {
+            nextEpisodeCountdown >= 0 -> nextEpisodeCountdown = -1
+            showRightDrawer -> showRightDrawer = false
+            playingUrl != null -> {
+                exoPlayer.stop()
+                playingUrl = null
+            }
+            selectedSeriesForEpisodes != null -> {
+                selectedSeriesForEpisodes = null
+                episodes = emptyList()
+                currentEpisodeIndex = -1
+            }
+            else -> onBack()
+        }
+    }
 
-Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+    Box(modifier = Modifier.fillMaxSize().background(BgDarkBlue)) {
+        if (playingUrl != null) {
+            FullScreenMediaPlayer(
+                exoPlayer = exoPlayer,
+                title = playingTitle,
+                subtitle = title,
+                contentId = playingContentId,
+                isLiveTv = false,
+                aspectRatioMode = aspectRatioMode,
+                onOpenMenu = { showRightDrawer = true },
+                onExitFullscreen = {
+                    nextEpisodeCountdown = -1
+                    exoPlayer.stop()
+                    playingUrl = null
+                }
+            )
+
+            if (nextEpisodeCountdown > 0 && (currentEpisodeIndex + 1) < episodes.size) {
+                val nextEp = episodes[currentEpisodeIndex + 1]
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(24.dp)
+                        .background(Color(0xE60F172A), RoundedCornerShape(12.dp))
+                        .border(1.5.dp, AquaAccent, RoundedCornerShape(12.dp))
+                        .clickable { playEpisodeAt(currentEpisodeIndex + 1) }
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = "Sonraki bölüm ${nextEpisodeCountdown} sn içinde başlıyor...",
+                            color = AquaAccent,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = nextEp.title,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Hemen Geç (OK) • İptal (Geri)",
+                            color = TextSecondary,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+
+            if (showRightDrawer) {
+                PlayerRightDrawer(
+                    headerTitle = playingTitle,
+                    headerSubtitle = title,
+                    items = listOf(DrawerMenuItem.RELOAD_STREAM, DrawerMenuItem.EXIT_PLAYER),
+                    onSelect = { menu ->
+                        when (menu) {
+                            DrawerMenuItem.RELOAD_STREAM -> {
+                                exoPlayer.prepare()
+                                exoPlayer.play()
+                                showRightDrawer = false
+                            }
+                            DrawerMenuItem.EXIT_PLAYER -> {
+                                nextEpisodeCountdown = -1
+                                showRightDrawer = false
+                                exoPlayer.stop()
+                                playingUrl = null
+                            }
+                            else -> showRightDrawer = false
+                        }
+                    },
+                    onDismiss = { showRightDrawer = false }
+                )
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
