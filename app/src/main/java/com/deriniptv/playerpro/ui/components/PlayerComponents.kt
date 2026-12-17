@@ -258,9 +258,11 @@ fun FullScreenMediaPlayer(
      var catchupOffsetMs by remember(title, subtitle) { mutableLongStateOf(0L) }
     var pendingCatchupSeekMs by remember { mutableStateOf<Long?>(null) }
 
+    val liveWindowMs = 4 * 60 * 60_000L // Canlı yayında geriye sarılabilecek 4 saatlik zaman penceresi
+
     fun performSeek(targetMs: Long, maxDur: Long) {
         val clamped = targetMs.coerceIn(0L, maxDur)
-        if (isCatchup && onSeekCatchup != null) {
+        if ((isCatchup || (isLiveTv && hasCatchupSupport)) && onSeekCatchup != null) {
             catchupOffsetMs = clamped
             currentPos = clamped
             pendingCatchupSeekMs = clamped
@@ -284,11 +286,15 @@ fun FullScreenMediaPlayer(
         pendingCatchupSeekMs = null
     }
 
-    LaunchedEffect(exoPlayer, isCatchup) {
+       LaunchedEffect(exoPlayer, isCatchup, hasCatchupSupport) {
         while (true) {
             isPlaying = exoPlayer.isPlaying
             val playerPos = exoPlayer.currentPosition.coerceAtLeast(0L)
-            currentPos = if (isCatchup) catchupOffsetMs + playerPos else playerPos
+            currentPos = when {
+                isCatchup -> catchupOffsetMs + playerPos
+                isLiveTv && hasCatchupSupport -> liveWindowMs // Canlı yayında imleç en sağda (Canlı noktası)
+                else -> playerPos
+            }
             val rawDur = exoPlayer.duration
             duration = if (rawDur > 0L && rawDur != C.TIME_UNSET) rawDur else 0L
             delay(400)
@@ -340,11 +346,11 @@ fun FullScreenMediaPlayer(
     }
 
     // Kontroller açıldığında VOD ve Catchup yayınlarında odağı doğrudan zaman barına (Slider) ver
-    LaunchedEffect(showControls, activeDialog) {
+       LaunchedEffect(showControls, activeDialog) {
         if (showControls && activeDialog == null) {
             delay(80)
             try {
-                if (!isLiveTv || isCatchup) {
+                if (!isLiveTv || isCatchup || hasCatchupSupport) {
                     timelineFocus.requestFocus()
                 } else {
                     playPauseFocus.requestFocus()
