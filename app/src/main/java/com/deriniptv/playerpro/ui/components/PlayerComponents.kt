@@ -95,9 +95,9 @@ fun buildConfiguredExoPlayer(context: Context, prefs: SharedPreferences): ExoPla
         .setDataSourceFactory(httpDataSourceFactory)
         .setLoadErrorHandlingPolicy(resilientLoadErrorPolicy)
 
-    // 4. Donanım + Yazılım Çözücü Desteği
+        // 4. Donanım Çözücü Öncelikli + Yazılım Yedekli (Mi Stick Android 9 için hızlı ilk kare)
     val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(context)
-        .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+        .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         .setEnableDecoderFallback(true)
 
     val player = ExoPlayer.Builder(context, renderersFactory)
@@ -420,11 +420,52 @@ fun FullScreenMediaPlayer(
             }
             .clickable(enabled = activeDialog == null) { showControls = !showControls }
     ) {
+                        var isFirstFrameRendered by remember(exoPlayer) { mutableStateOf(false) }
+
+        DisposableEffect(exoPlayer) {
+            val frameListener = object : androidx.media3.common.Player.Listener {
+                override fun onRenderedFirstFrame() {
+                    isFirstFrameRendered = true
+                }
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == androidx.media3.common.Player.STATE_IDLE ||
+                        state == androidx.media3.common.Player.STATE_ENDED
+                    ) {
+                        isFirstFrameRendered = false
+                    }
+                }
+            }
+            exoPlayer.addListener(frameListener)
+            onDispose { exoPlayer.removeListener(frameListener) }
+        }
+
+            var isFirstFrameRendered by remember(exoPlayer) { mutableStateOf(false) }
+
+        DisposableEffect(exoPlayer) {
+            val frameListener = object : androidx.media3.common.Player.Listener {
+                override fun onRenderedFirstFrame() {
+                    isFirstFrameRendered = true
+                }
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == androidx.media3.common.Player.STATE_IDLE ||
+                        state == androidx.media3.common.Player.STATE_ENDED
+                    ) {
+                        isFirstFrameRendered = false
+                    }
+                }
+            }
+            exoPlayer.addListener(frameListener)
+            onDispose { exoPlayer.removeListener(frameListener) }
+        }
+
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     player = exoPlayer
                     useController = false
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    setKeepContentOnPlayerReset(true)
+                    setBackgroundColor(android.graphics.Color.BLACK)
                 }
             },
             update = { view ->
@@ -436,6 +477,29 @@ fun FullScreenMediaPlayer(
             },
             modifier = Modifier.fillMaxSize()
         )
+
+        if (!isFirstFrameRendered) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = Color(0xFF00D2FF))
+            }
+        }
+
+        if (!isFirstFrameRendered) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = Color(0xFF00D2FF))
+            }
+        }
+
 
         if (showControls) {
             Row(
