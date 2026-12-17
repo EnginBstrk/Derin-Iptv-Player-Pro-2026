@@ -51,13 +51,12 @@ enum class DrawerMenuItem(val title: String, val icon: ImageVector) {
 @OptIn(UnstableApi::class)
 fun buildConfiguredExoPlayer(context: Context, prefs: SharedPreferences): ExoPlayer {
     val bufferSetting = prefs.getString("buffer", "Otomatik") ?: "Otomatik"
-    val (minBuf, maxBuf, playBuf, rebuf) = when (bufferSetting) {
-        "Düşük (5 sn)" -> listOf(5_000, 15_000, 1_500, 3_000)
-        "Normal (15 sn)" -> listOf(15_000, 35_000, 2_500, 5_000)
-        "Yüksek (30 sn)" -> listOf(30_000, 60_000, 4_000, 8_000)
-        "Maksimum (50 sn)" -> listOf(50_000, 90_000, 5_000, 10_000)
-        // İSS daraltmasına karşı varsayılan tamponu biraz daha dayanıklı tutuyoruz
-        else -> listOf(18_000, 45_000, 2_500, 5_000)
+       val (minBuf, maxBuf, playBuf, rebuf) = when (bufferSetting) {
+        "Düşük (5 sn)" -> listOf(5_000, 15_000, 600, 2_000)
+        "Normal (15 sn)" -> listOf(15_000, 35_000, 800, 3_000)
+        "Yüksek (30 sn)" -> listOf(30_000, 60_000, 1_200, 4_000)
+        "Maksimum (50 sn)" -> listOf(50_000, 90_000, 1_500, 5_000)
+        else -> listOf(18_000, 45_000, 800, 3_000) 
     }
 
     // 1. Mi Stick 1 GB RAM korumalı ve dalgalanmaya dayanıklı tampon (Buffer)
