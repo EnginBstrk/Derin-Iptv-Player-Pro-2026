@@ -226,7 +226,7 @@ class XtreamRepository(rawBaseUrl: String) {
             suspend fun fetchMovies(username: String, password: String): Result<List<VodItem>> =
         withContext(Dispatchers.IO) {
             try {
-                val body = api.getVodStreams(username, password)
+                                val body = api.getVodStreams(username, password)
                 val list = ArrayList<VodItem>(2000)
                 body.byteStream().use { stream ->
                     val reader = JsonReader(InputStreamReader(stream, "UTF-8"))
@@ -240,6 +240,7 @@ class XtreamRepository(rawBaseUrl: String) {
                             var poster = ""
                             var ext = "mp4"
                             var catId = ""
+                            var added = 0L
                             reader.beginObject()
                             while (reader.hasNext()) {
                                 when (reader.nextName()) {
@@ -248,12 +249,13 @@ class XtreamRepository(rawBaseUrl: String) {
                                     "stream_icon" -> poster = reader.nextStringSafe()
                                     "container_extension" -> ext = reader.nextStringSafe().ifBlank { "mp4" }
                                     "category_id" -> catId = reader.nextStringSafe()
+                                    "added" -> added = reader.nextStringSafe().toLongOrNull() ?: 0L
                                     else -> reader.skipValue()
                                 }
                             }
                             reader.endObject()
                             if (name.isBlank()) name = "Film $index"
-                            list.add(VodItem(id = id, title = name, posterUrl = poster, extension = ext, categoryId = catId, isSeries = false))
+                            list.add(VodItem(id = id, title = name, posterUrl = poster, extension = ext, categoryId = catId, isSeries = false, addedTime = added))
                             index++
                         }
                         reader.endArray()
@@ -270,6 +272,7 @@ class XtreamRepository(rawBaseUrl: String) {
             try { Result.success(parseCategories(api.getSeriesCategories(username, password))) }
             catch (e: Exception) { Result.failure(e) }
         }
+
     suspend fun fetchLiveChannels(username: String, password: String): Result<List<ChannelItem>> =
         withContext(Dispatchers.IO) {
             try {
