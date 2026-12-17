@@ -55,7 +55,8 @@ data class VodItem(
     val posterUrl: String = "",
     val extension: String = "mp4",
     val categoryId: String = "",
-    val isSeries: Boolean = false
+    val isSeries: Boolean = false,
+    val addedTime: Long = 0L
 )
 
 private val BgDarkBlue = Color(0xFF0A1120)
@@ -119,15 +120,16 @@ fun VodScreen(
         prefs.edit().putString(recentPrefKey, updated.joinToString(",")).commit()
     }
 
-    val effectiveCategories = remember(categories) {
-        val cleaned = categories.filter { it.id != "RECENT" }
+       val effectiveCategories = remember(categories) {
+        val cleaned = categories.filter { it.id != "RECENT" && it.id != "NEW_ADDED" }
+        val topSpecials = listOf(
+            CategoryItem(id = "RECENT", name = "🕒 Son İzlenenler"),
+            CategoryItem(id = "NEW_ADDED", name = "🆕 Son Eklenenler")
+        )
         if (cleaned.isEmpty()) {
-            listOf(
-                CategoryItem(id = "RECENT", name = "🕒 Son İzlenenler"),
-                CategoryItem(id = "ALL", name = "Tümü")
-            )
+            topSpecials + listOf(CategoryItem(id = "ALL", name = "Tümü"))
         } else {
-            listOf(CategoryItem(id = "RECENT", name = "🕒 Son İzlenenler")) + cleaned
+            topSpecials + cleaned
         }
     }
 
@@ -145,12 +147,21 @@ fun VodScreen(
     var nextEpisodeCountdown by remember { mutableIntStateOf(-1) }
 
     val filteredItems = remember(items, selectedCategoryId, searchQuery, recentIds) {
-        val baseList = if (selectedCategoryId == "RECENT") {
-            val itemMap = items.associateBy { it.id }
-            recentIds.mapNotNull { id -> itemMap[id] }
-        } else {
-            items.filter { item ->
-                selectedCategoryId == "ALL" || item.categoryId == selectedCategoryId
+        val baseList = when (selectedCategoryId) {
+            "RECENT" -> {
+                val itemMap = items.associateBy { it.id }
+                recentIds.mapNotNull { id -> itemMap[id] }
+            }
+            "NEW_ADDED" -> {
+                items.sortedWith(
+                    compareByDescending<VodItem> { it.addedTime }
+                        .thenByDescending { it.id }
+                ).take(120)
+            }
+            else -> {
+                items.filter { item ->
+                    selectedCategoryId == "ALL" || item.categoryId == selectedCategoryId
+                }
             }
         }
 
