@@ -468,7 +468,10 @@ fun FullScreenMediaPlayer(
                     setBackgroundColor(android.graphics.Color.BLACK)
                 }
             },
-            update = { view ->
+                        update = { view ->
+                if (view.player != exoPlayer) {
+                    view.player = exoPlayer
+                }
                 view.resizeMode = when (currentAspectMode) {
                     "Sığdır" -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                     "Genişlet" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
