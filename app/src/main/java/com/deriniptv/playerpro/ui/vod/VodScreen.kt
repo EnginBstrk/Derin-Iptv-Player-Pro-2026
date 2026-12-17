@@ -2,6 +2,7 @@ package com.deriniptv.playerpro.ui.vod
 
 import android.content.Context
 import android.content.res.Configuration
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -22,11 +24,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.*
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import com.deriniptv.playerpro.data.repository.CategoryItem
 import com.deriniptv.playerpro.data.repository.EpisodeItem
@@ -43,6 +46,7 @@ import com.deriniptv.playerpro.ui.components.DrawerMenuItem
 import com.deriniptv.playerpro.ui.components.FullScreenMediaPlayer
 import com.deriniptv.playerpro.ui.components.PlayerRightDrawer
 import com.deriniptv.playerpro.ui.components.buildConfiguredExoPlayer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class VodItem(
@@ -71,8 +75,14 @@ fun VodScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE) }
+    val appContext = context.applicationContext
+    val prefs = remember { appContext.getSharedPreferences("derin_iptv_prefs", Context.MODE_PRIVATE) }
     val aspectRatioMode = remember { prefs.getString("aspect_ratio", "Doldur (kırp)") ?: "Doldur (kırp)" }
+
+    val nextCountdownSec = remember {
+        val raw = prefs.getString("next_countdown", "8 sn") ?: "8 sn"
+        raw.filter { it.isDigit() }.toIntOrNull() ?: 8
+    }
 
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -87,11 +97,26 @@ fun VodScreen(
         mutableStateOf(parsed)
     }
 
+    var watchedIds by remember {
+        mutableStateOf<Set<String>>(
+            HashSet(prefs.getStringSet("watched_ids", emptySet()) ?: emptySet())
+        )
+    }
+
+    fun toggleWatched(contentKey: String, forceWatched: Boolean? = null) {
+        if (contentKey.isBlank()) return
+        val updated = HashSet<String>(watchedIds)
+        val shouldBeWatched = forceWatched ?: !updated.contains(contentKey)
+        if (shouldBeWatched) updated.add(contentKey) else updated.remove(contentKey)
+        watchedIds = updated
+        prefs.edit().putStringSet("watched_ids", HashSet<String>(updated)).commit()
+    }
+
     fun recordRecentlyWatched(itemId: Int) {
         if (itemId <= 0) return
         val updated = (listOf(itemId) + recentIds.filter { it != itemId }).take(50)
         recentIds = updated
-        prefs.edit().putString(recentPrefKey, updated.joinToString(",")).apply()
+        prefs.edit().putString(recentPrefKey, updated.joinToString(",")).commit()
     }
 
     val effectiveCategories = remember(categories) {
@@ -115,7 +140,9 @@ fun VodScreen(
 
     var selectedSeriesForEpisodes by remember { mutableStateOf<VodItem?>(null) }
     var episodes by remember { mutableStateOf<List<EpisodeItem>>(emptyList()) }
+    var currentEpisodeIndex by remember { mutableIntStateOf(-1) }
     var isLoadingEpisodes by remember { mutableStateOf(false) }
+    var nextEpisodeCountdown by remember { mutableIntStateOf(-1) }
 
     val filteredItems = remember(items, selectedCategoryId, searchQuery, recentIds) {
         val baseList = if (selectedCategoryId == "RECENT") {
@@ -138,6 +165,52 @@ fun VodScreen(
         buildConfiguredExoPlayer(context, prefs).apply { playWhenReady = true }
     }
 
+    fun playEpisodeAt(index: Int) {
+        val seriesItem = selectedSeriesForEpisodes ?: return
+        val ep = episodes.getOrNull(index) ?: return
+        currentEpisodeIndex = index
+        nextEpisodeCountdown = -1
+        recordRecentlyWatched(seriesItem.id)
+        toggleWatched("ep_${ep.id}", forceWatched = true)
+
+        var cleanUrl = serverUrl.trim()
+        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+            cleanUrl = "http://$cleanUrl"
+        }
+        val baseUrl = cleanUrl.trimEnd('/')
+        playingTitle = "${seriesItem.title} - ${ep.title}"
+        playingContentId = "series_${ep.id}"
+        playingUrl = "$baseUrl/series/$username/$password/${ep.id}.${ep.extension}"
+    }
+    DisposableEffect(exoPlayer, currentEpisodeIndex, episodes) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) {
+                    val hasNext = selectedSeriesForEpisodes != null &&
+                        currentEpisodeIndex >= 0 &&
+                        (currentEpisodeIndex + 1) < episodes.size
+                    if (hasNext) {
+                        nextEpisodeCountdown = nextCountdownSec
+                    }
+                }
+            }
+        }
+        exoPlayer.addListener(listener)
+        onDispose { exoPlayer.removeListener(listener) }
+    }
+
+    LaunchedEffect(nextEpisodeCountdown) {
+        if (nextEpisodeCountdown > 0) {
+            delay(1000L)
+            nextEpisodeCountdown -= 1
+        } else if (nextEpisodeCountdown == 0) {
+            nextEpisodeCountdown = -1
+            if (currentEpisodeIndex >= 0 && (currentEpisodeIndex + 1) < episodes.size) {
+                playEpisodeAt(currentEpisodeIndex + 1)
+            }
+        }
+    }
+
     LaunchedEffect(playingUrl) {
         playingUrl?.let { url ->
             exoPlayer.setMediaItem(MediaItem.fromUri(url))
@@ -155,6 +228,8 @@ fun VodScreen(
 
         if (!item.isSeries) {
             recordRecentlyWatched(item.id)
+            toggleWatched("movie_${item.id}", forceWatched = true)
+            currentEpisodeIndex = -1
             playingTitle = item.title
             playingContentId = "movie_${item.id}"
             playingUrl = "$baseUrl/movie/$username/$password/${item.id}.${item.extension}"
@@ -175,8 +250,9 @@ fun VodScreen(
         onDispose { exoPlayer.release() }
     }
 
-       BackHandler {
+    BackHandler {
         when {
+            nextEpisodeCountdown >= 0 -> nextEpisodeCountdown = -1
             showRightDrawer -> showRightDrawer = false
             playingUrl != null -> {
                 exoPlayer.stop()
@@ -185,6 +261,7 @@ fun VodScreen(
             selectedSeriesForEpisodes != null -> {
                 selectedSeriesForEpisodes = null
                 episodes = emptyList()
+                currentEpisodeIndex = -1
             }
             else -> onBack()
         }
@@ -201,10 +278,48 @@ fun VodScreen(
                 aspectRatioMode = aspectRatioMode,
                 onOpenMenu = { showRightDrawer = true },
                 onExitFullscreen = {
+                    nextEpisodeCountdown = -1
                     exoPlayer.stop()
                     playingUrl = null
                 }
             )
+
+            if (nextEpisodeCountdown > 0 && (currentEpisodeIndex + 1) < episodes.size) {
+                val nextEp = episodes[currentEpisodeIndex + 1]
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(24.dp)
+                        .background(Color(0xE60F172A), RoundedCornerShape(12.dp))
+                        .border(1.5.dp, AquaAccent, RoundedCornerShape(12.dp))
+                        .clickable { playEpisodeAt(currentEpisodeIndex + 1) }
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = "Sonraki bölüm ${nextEpisodeCountdown} sn içinde başlıyor...",
+                            color = AquaAccent,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = nextEp.title,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Hemen Geç (OK) • İptal (Geri)",
+                            color = TextSecondary,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+
             if (showRightDrawer) {
                 PlayerRightDrawer(
                     headerTitle = playingTitle,
@@ -218,6 +333,7 @@ fun VodScreen(
                                 showRightDrawer = false
                             }
                             DrawerMenuItem.EXIT_PLAYER -> {
+                                nextEpisodeCountdown = -1
                                 showRightDrawer = false
                                 exoPlayer.stop()
                                 playingUrl = null
@@ -292,96 +408,10 @@ fun VodScreen(
                                         if (isFocused) 1.5.dp else 0.dp,
                                         if (isFocused) AquaAccent else Color.Transparent,
                                         RoundedCornerShape(8.dp)
-                                    )
-                                    .onFocusChanged { isFocused = it.isFocused }
-                                    .focusable()
-                                    .clickable { selectedCategoryId = cat.id }
-                                    .padding(horizontal = 10.dp, vertical = 10.dp)
-                            ) {
-                                Text(
-                                    text = cat.name,
-                                    color = if (isSelected || isFocused) Color.White else TextSecondary,
-                                    fontSize = 13.sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    val gridWeight = if (isPortrait) 0.66f else 0.76f
-
-                    if (selectedCategoryId == "RECENT" && filteredItems.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .weight(gridWeight)
-                                .fillMaxHeight(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Henüz izlenen içerik yok.",
-                                color = TextSecondary,
-                                fontSize = 15.sp
-                            )
-                        }
-                    } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(if (isPortrait) 2 else 4),
-                            modifier = Modifier
-                                .weight(gridWeight)
-                                .fillMaxHeight(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            items(filteredItems.take(500)) { item ->
-                                var isFocused by remember { mutableStateOf(false) }
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(CardDarkBlue, RoundedCornerShape(10.dp))
-                                        .border(
-                                            if (isFocused) 2.dp else 1.dp,
-                                            if (isFocused) AquaAccent else Color(0xFF1E293B),
-                                            RoundedCornerShape(10.dp)
-                                        )
-                                        .onFocusChanged { isFocused = it.isFocused }
-                                        .focusable()
-                                        .clickable { openVodOrSeries(item) }
-                                        .padding(6.dp)
-                                ) {
-                                    AsyncImage(
-                                        model = item.posterUrl,
-                                        contentDescription = item.title,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(145.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Color(0xFF090D16))
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = item.title,
-                                        color = Color.White,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-                      if (selectedSeriesForEpisodes != null && playingUrl == null) {
+ if (selectedSeriesForEpisodes != null && playingUrl == null) {
             val firstEpisodeFocus = remember { FocusRequester() }
             val closeButtonFocus = remember { FocusRequester() }
 
-            // Bölümleri sezon numarasına göre grupla (Season 1, Season 2 vb.)
             val seasonsMap = remember(episodes) {
                 episodes.groupBy { ep ->
                     val match = Regex("(?:S|Sezon|Season)\\s*0*(\\d+)", RegexOption.IGNORE_CASE).find(ep.title)
@@ -396,10 +426,9 @@ fun VodScreen(
                 seasonsMap[selectedSeason] ?: episodes
             }
 
-            // Pencere açıldığında veya sezon değiştiğinde kumanda odağını doğrudan ilk bölüme ver
             LaunchedEffect(isLoadingEpisodes, selectedSeason, visibleEpisodes) {
                 if (!isLoadingEpisodes) {
-                    kotlinx.coroutines.delay(100)
+                    delay(100)
                     try {
                         if (visibleEpisodes.isNotEmpty()) {
                             firstEpisodeFocus.requestFocus()
@@ -442,6 +471,34 @@ fun VodScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        selectedSeriesForEpisodes?.let { seriesItem ->
+                            val seriesWatched = watchedIds.contains("series_root_${seriesItem.id}")
+                            var markFocused by remember { mutableStateOf(false) }
+                            Box(
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .background(if (markFocused) AquaAccent else SidebarDarkBlue, RoundedCornerShape(6.dp))
+                                    .border(1.dp, AquaAccent, RoundedCornerShape(6.dp))
+                                    .onFocusChanged { markFocused = it.isFocused }
+                                    .focusable()
+                                    .clickable {
+                                        toggleWatched("series_root_${seriesItem.id}")
+                                        Toast.makeText(
+                                            context,
+                                            if (!seriesWatched) "Dizi izlendi olarak işaretlendi" else "İzlendi işareti kaldırıldı",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = if (seriesWatched) "✓ İzlendi" else "İzlendi İşaretle",
+                                    color = if (markFocused) Color.Black else AquaAccent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                         var closeFocused by remember { mutableStateOf(false) }
                         Box(
                             modifier = Modifier
@@ -472,10 +529,9 @@ fun VodScreen(
                         }
                     }
 
-                    // Birden fazla sezon varsa üstte kumandayla gezilebilir Sezon Sekmeleri göster
                     if (seasonNumbers.size > 1) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        androidx.compose.foundation.lazy.LazyRow(
+                        LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -532,29 +588,18 @@ fun VodScreen(
                             }
                         }
                         else -> {
+                                                  else -> {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(visibleEpisodes.size) { index ->
                                     val ep = visibleEpisodes[index]
+                                    val globalIndex = episodes.indexOfFirst { it.id == ep.id }.let { if (it >= 0) it else index }
+                                    val isEpWatched = watchedIds.contains("ep_${ep.id}")
                                     var isFocused by remember { mutableStateOf(false) }
                                     val focusMod = if (index == 0) Modifier.focusRequester(firstEpisodeFocus) else Modifier
-                                    val playEpisode = {
-                                        selectedSeriesForEpisodes?.let { seriesItem ->
-                                            recordRecentlyWatched(seriesItem.id)
-                                        }
-                                        var cleanUrl = serverUrl.trim()
-                                        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
-                                            cleanUrl = "http://$cleanUrl"
-                                        }
-                                        val baseUrl = cleanUrl.trimEnd('/')
-                                        playingTitle = "${selectedSeriesForEpisodes?.title} - ${ep.title}"
-                                        playingContentId = "series_${ep.id}"
-                                        playingUrl = "$baseUrl/series/$username/$password/${ep.id}.${ep.extension}"
-                                    }
 
                                     Row(
                                         modifier = focusMod
                                             .fillMaxWidth()
-
                                             .background(
                                                 if (isFocused) Color(0xFF1E3A8A) else SidebarDarkBlue,
                                                 RoundedCornerShape(8.dp)
@@ -566,28 +611,24 @@ fun VodScreen(
                                             )
                                             .onFocusChanged { isFocused = it.isFocused }
                                             .focusable()
-                                            .clickable {
-                                                selectedSeriesForEpisodes?.let { seriesItem ->
-                                                    recordRecentlyWatched(seriesItem.id)
-                                                }
-                                                var cleanUrl = serverUrl.trim()
-                                                if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
-                                                    cleanUrl = "http://$cleanUrl"
-                                                }
-                                                val baseUrl = cleanUrl.trimEnd('/')
-                                                playingTitle = "${selectedSeriesForEpisodes?.title} - ${ep.title}"
-                                                playingContentId = "series_${ep.id}"
-                                                playingUrl = "$baseUrl/series/$username/$password/${ep.id}.${ep.extension}"
-                                            }
+                                            .clickable { playEpisodeAt(globalIndex) }
                                             .padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             text = ep.title,
-                                            color = Color.White,
+                                            color = if (isEpWatched) TextSecondary else Color.White,
                                             fontSize = 14.sp,
                                             modifier = Modifier.weight(1f)
                                         )
+                                        if (isEpWatched) {
+                                            Text(
+                                                text = "✓ İzlendi  ",
+                                                color = Color(0xFF4ADE80),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                         Text(
                                             text = "▶ İzle",
                                             color = AquaAccent,
@@ -604,3 +645,4 @@ fun VodScreen(
         }
     }
 }
+  
