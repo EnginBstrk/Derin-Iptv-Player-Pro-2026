@@ -247,7 +247,7 @@ fun FullScreenMediaPlayer(
     var currentPos by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
 
-    val timelineFocus = remember { FocusRequester() }
+        val timelineFocus = remember { FocusRequester() }
     val playPauseFocus = remember { FocusRequester() }
 
     fun touchOsd() {
@@ -255,15 +255,17 @@ fun FullScreenMediaPlayer(
         lastInteraction = System.currentTimeMillis()
     }
 
-     var catchupOffsetMs by remember(title, subtitle) { mutableLongStateOf(0L) }
+    // Birleşik Zaman Çizelgesi: 6 saatlik (360 dk) geçmiş + canlı yayın penceresi
+    val unifiedWindowMs = 6 * 60 * 60_000L
+    var timelineAnchorMs by remember(title) { mutableLongStateOf(unifiedWindowMs) }
+    var lastSeekWallClockMs by remember(title) { mutableLongStateOf(0L) }
     var pendingCatchupSeekMs by remember { mutableStateOf<Long?>(null) }
-
-    val liveWindowMs = 4 * 60 * 60_000L // Canlı yayında geriye sarılabilecek 4 saatlik zaman penceresi
 
     fun performSeek(targetMs: Long, maxDur: Long) {
         val clamped = targetMs.coerceIn(0L, maxDur)
         if ((isCatchup || (isLiveTv && hasCatchupSupport)) && onSeekCatchup != null) {
-            catchupOffsetMs = clamped
+            timelineAnchorMs = clamped
+            lastSeekWallClockMs = System.currentTimeMillis()
             currentPos = clamped
             pendingCatchupSeekMs = clamped
         } else {
@@ -281,18 +283,30 @@ fun FullScreenMediaPlayer(
 
     LaunchedEffect(pendingCatchupSeekMs) {
         val target = pendingCatchupSeekMs ?: return@LaunchedEffect
-        delay(600)
+        delay(550)
         onSeekCatchup?.invoke(target)
         pendingCatchupSeekMs = null
     }
 
-          LaunchedEffect(exoPlayer, isCatchup, hasCatchupSupport) {
+    LaunchedEffect(exoPlayer, isCatchup, hasCatchupSupport) {
         while (true) {
             isPlaying = exoPlayer.isPlaying
             val playerPos = exoPlayer.currentPosition.coerceAtLeast(0L)
             currentPos = when {
-                isCatchup -> (catchupOffsetMs + playerPos).coerceIn(0L, catchupDurationMs.coerceAtLeast(liveWindowMs))
-                isLiveTv && hasCatchupSupport -> liveWindowMs // Canlı yayındayken imleç en sağda (04:00:00)
+                isLiveTv && hasCatchupSupport -> {
+                    // Canlı yayındayken imleç her zaman en sağ uçta (Canlı) sabit kalır
+                    timelineAnchorMs = unifiedWindowMs
+                    unifiedWindowMs
+                }
+                isCatchup -> {
+                    // Arşivde izlerken: Seçilen başlangıç noktası + geçen gerçek süre (en başa asla atlamaz!)
+                    val elapsedSinceSeek = if (lastSeekWallClockMs > 0L) {
+                        (System.currentTimeMillis() - lastSeekWallClockMs).coerceAtLeast(0L)
+                    } else {
+                        playerPos
+                    }
+                    (timelineAnchorMs + elapsedSinceSeek).coerceIn(0L, unifiedWindowMs)
+                }
                 else -> playerPos
             }
             val rawDur = exoPlayer.duration
@@ -501,14 +515,16 @@ fun FullScreenMediaPlayer(
                     .background(Color(0xD90A1120))
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
+                                val isUnifiedTimeshift = isCatchup || (isLiveTv && hasCatchupSupport)
                 val effectiveDuration = when {
+                    isUnifiedTimeshift -> unifiedWindowMs
                     duration > 0L -> duration
                     catchupDurationMs > 0L -> catchupDurationMs
-                    isCatchup || !isLiveTv -> 3 * 60 * 60_000L
+                    !isLiveTv -> 3 * 60 * 60_000L
                     else -> 0L
                 }
 
-                if (effectiveDuration > 0L || !isLiveTv || isCatchup) {
+                if (effectiveDuration > 0L || !isLiveTv || isUnifiedTimeshift) {
                     val totalDurationMs = effectiveDuration.coerceAtLeast(1L)
                     var isBarFocused by remember { mutableStateOf(false) }
                     var isDragging by remember { mutableStateOf(false) }
@@ -521,6 +537,24 @@ fun FullScreenMediaPlayer(
                         currentPos.coerceIn(0L, totalDurationMs)
                     }
 
+                    // Birleşik zaman çubuğu için sol/sağ etiketleri (Örn: "-15 dk (14:15)" ve "CANLI (14:30)")
+                    val leftLabelText = if (isUnifiedTimeshift) {
+                        val behindMin = ((totalDurationMs - activePosMs) / 60_000L).toInt().coerceAtLeast(0)
+                        val targetClock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                            .format(java.util.Date(System.currentTimeMillis() - (behindMin * 60_000L)))
+                        if (behindMin <= 1) "CANLI ($targetClock)" else "-${behindMin}dk ($targetClock)"
+                    } else {
+                        formatMillis(activePosMs)
+                    }
+
+                    val rightLabelText = if (isUnifiedTimeshift) {
+                        val liveClock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                            .format(java.util.Date())
+                        "CANLI ($liveClock)"
+                    } else {
+                        formatMillis(totalDurationMs)
+                    }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -528,7 +562,7 @@ fun FullScreenMediaPlayer(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = formatMillis(activePosMs),
+                            text = leftLabelText,
                             color = if (isDragging || isBarFocused) Color(0xFF00D2FF) else Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -545,12 +579,10 @@ fun FullScreenMediaPlayer(
                                 )
                                 .focusRequester(timelineFocus)
                                 .onFocusChanged { isBarFocused = it.isFocused }
-                                                                .onPreviewKeyEvent { keyEvent ->
+                                .onPreviewKeyEvent { keyEvent ->
                                     if (keyEvent.type == KeyEventType.KeyDown) {
-                                        val isTimeshiftMode = isCatchup || (isLiveTv && hasCatchupSupport)
-                                        // Canlı/Catch-Up zaman çubuğunda her basışta tam 5 dakika (300.000 ms) ileri/geri sar
-                                        val stepMs = if (isTimeshiftMode) {
-                                            5 * 60_000L
+                                        val stepMs = if (isUnifiedTimeshift) {
+                                            5 * 60_000L // Canlı + Arşiv çubuğunda her basışta tam 5 dakika!
                                         } else {
                                             val now = System.currentTimeMillis()
                                             val s = if (now - lastKeyStepTime < 250L) 30_000L else 10_000L
@@ -565,14 +597,14 @@ fun FullScreenMediaPlayer(
                                                 true
                                             }
                                             Key.DirectionRight, Key.MediaFastForward -> {
-                                                val basePos = if (isTimeshiftMode) currentPos else exoPlayer.currentPosition
+                                                val basePos = if (isUnifiedTimeshift) currentPos else exoPlayer.currentPosition
                                                 val target = (basePos + stepMs).coerceIn(0L, totalDurationMs)
                                                 scrubPosMs = target
                                                 performSeek(target, totalDurationMs)
                                                 true
                                             }
                                             Key.DirectionLeft, Key.MediaRewind -> {
-                                                val basePos = if (isTimeshiftMode) currentPos else exoPlayer.currentPosition
+                                                val basePos = if (isUnifiedTimeshift) currentPos else exoPlayer.currentPosition
                                                 val target = (basePos - stepMs).coerceIn(0L, totalDurationMs)
                                                 scrubPosMs = target
                                                 performSeek(target, totalDurationMs)
@@ -610,8 +642,8 @@ fun FullScreenMediaPlayer(
                             )
                         }
                         Text(
-                            text = formatMillis(totalDurationMs),
-                            color = Color.White,
+                            text = rightLabelText,
+                            color = Color(0xFF00D2FF),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
