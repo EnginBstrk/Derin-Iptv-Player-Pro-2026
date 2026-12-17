@@ -421,9 +421,10 @@ Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
             val firstEpisodeFocus = remember { FocusRequester() }
             val closeButtonFocus = remember { FocusRequester() }
 
-            val seasonsMap = remember(episodes) {
+                        val seasonsMap = remember(episodes) {
                 episodes.groupBy { ep ->
-                    val match = Regex("(?:S|Sezon|Season)\\s*0*(\\d+)", RegexOption.IGNORE_CASE).find(ep.title)                     match?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
+                    val match = Regex("(?:S|Sezon|Season)\\s*0*(\\d+)", RegexOption.IGNORE_CASE).find(ep.title)
+                    match?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
                 }.toSortedMap()
             }
             val seasonNumbers = remember(seasonsMap) { seasonsMap.keys.toList() }
@@ -651,4 +652,3 @@ Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
             }
         }
     }
-}
