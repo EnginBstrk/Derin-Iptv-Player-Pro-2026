@@ -127,7 +127,7 @@ fun SettingsScreen(
         )
     }
 
-    val categories = listOf(
+       val categories = listOf(
         "Genel", "Catch-Up (TV Arşivi)", "Görünüm", "Kanallar", "Rehber",
         "Filmler ve Diziler", "Oynatma", "Altyazılar",
         "Uzaktan kumanda", "Ebeveyn kontrolü", "Yedekleme ve paylaşma", "Gelişmiş"
@@ -183,7 +183,33 @@ fun SettingsScreen(
                 SettingOption("sub_lang", "Tercih edilen altyazı dili", "Altyazıların açıldığı dil", choices = listOf("Türkçe", "İngilizce", "Kapalı"), defaultValue = "Türkçe")
             ),
             "Uzaktan kumanda" to listOf(
-val livePrefsState = remember {
+                SettingOption("remote_ch", "Kanal değiştirme", "Tam ekranken yukarı ve aşağı tuşları", isToggle = true, defaultBool = true),
+                SettingOption("remote_ok", "OK'a basılı tut", "Uzun basma kısayolu", choices = listOf("Menü", "Favoriye Ekle", "Kanal Bilgisi"), defaultValue = "Menü"),
+                SettingOption("remote_back", "Geri tam ekrana döner", "Her ekrandan oynatılana dön", isToggle = true, defaultBool = false)
+            ),
+            "Ebeveyn kontrolü" to listOf(
+                SettingOption("parental_lock", "Ebeveyn kontrolü", "Yetişkin kanallarını PIN koduyla gizle", isToggle = true, defaultBool = false),
+                SettingOption("parental_pin", "PIN kodunu değiştir", "4 haneli güvenlik şifresi belirle", choices = listOf("0000", "1234", "2026"), defaultValue = "0000")
+            ),
+            "Yedekleme ve paylaşma" to listOf(
+                SettingOption("backup", "Yerel ağ yedeği", "Ayarları ve favorileri yedekle", choices = listOf("Başlat >", "Yedeklendi ✓"), defaultValue = "Başlat >")
+            ),
+            "Gelişmiş" to listOf(
+                SettingOption(
+                    "buffer",
+                    "Arabellek (Buffer)",
+                    "Küçük hızlı geçer, büyük daha istikrarlıdır",
+                    choices = listOf("Otomatik", "Düşük (5 sn)", "Normal (15 sn)", "Yüksek (30 sn)", "Maksimum (50 sn)"),
+                    defaultValue = "Otomatik"
+                ),
+                SettingOption("auto_reconnect", "Canlı TV'yi yeniden bağla", "Kesilen kanalı otomatik yeniden dene", isToggle = true, defaultBool = true),
+                SettingOption("reload_sec", "Donan kanalı yeniden yükle", "Bu kadar süre takıldıktan sonra", choices = listOf("5 sn", "10 sn", "15 sn", "20 sn"), defaultValue = "10 sn"),
+                SettingOption("version", "Sürüm Bilgisi", "Derin İptv Player Pro 2026", choices = listOf("v2026.1.0"), defaultValue = "v2026.1.0")
+            )
+        )
+    }
+
+    val livePrefsState = remember {
         val savedDiskMap = SettingsStorage.loadAll(appContext)
         mutableStateMapOf<String, Any>().apply {
             settingsMap.values.flatten().forEach { opt ->
@@ -229,7 +255,6 @@ val livePrefsState = remember {
             Text("Ayarlar", color = Color.White, fontSize = if (isPortrait) 24.sp else 32.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Belirgin Kaydet ve Çık Butonu (Kumandayla odaklanabilir)
             var saveBtnFocused by remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
