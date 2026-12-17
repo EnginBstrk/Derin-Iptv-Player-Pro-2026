@@ -213,7 +213,21 @@ fun SettingsScreen(
                             )
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
                             .onFocusChanged { isFocused = it.isFocused }
-                            .onKeyEvent { ev ->
+                            .clickable { selectedCategory = category }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = category,
+                            color = Color.White,
+                            fontSize = if (isPortrait) 14.sp else 16.sp,
+                            fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+                            .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
+                            .onFocusChanged { isFocused = it.isFocused }
+                            .clickable { selectedCategory = category }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
                                 if (ev.type == KeyEventType.KeyUp && (ev.key == Key.DirectionCenter || ev.key == Key.Enter)) {
                                     selectedCategory = category
                                     true
@@ -301,27 +315,17 @@ fun SettingsScreen(
                         }
                     }
 
-                    Row(
+                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(if (isFocused) FocusedBlue else CardDarkBlue.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
                             .border(if (isFocused) 1.5.dp else 0.dp, if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
                             .onFocusChanged { isFocused = it.isFocused }
-                            .onKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyDown &&
-                                    (event.key == Key.DirectionCenter || event.key == Key.Enter)
-                                ) {
-                                    applyAction()
-                                    true
-                                } else {
-                                    false
-                                }
-                            }
-                            .focusable()
                             .clickable { applyAction() }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+
                         Column(modifier = Modifier.weight(1f)) {
                             Text(opt.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Text(opt.description, color = TextSecondary, fontSize = 12.sp)
