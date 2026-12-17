@@ -399,7 +399,7 @@ fun FullScreenMediaPlayer(
                                 false
                             }
                         }
-                        Key.DirectionCenter, Key.Enter -> {
+                                             Key.DirectionCenter, Key.Enter -> {
                             if (!showControls) { touchOsd(); true } else { touchOsd(); false }
                         }
                         Key.Menu -> {
@@ -420,26 +420,7 @@ fun FullScreenMediaPlayer(
             }
             .clickable(enabled = activeDialog == null) { showControls = !showControls }
     ) {
-                        var isFirstFrameRendered by remember(exoPlayer) { mutableStateOf(false) }
-
-        DisposableEffect(exoPlayer) {
-            val frameListener = object : androidx.media3.common.Player.Listener {
-                override fun onRenderedFirstFrame() {
-                    isFirstFrameRendered = true
-                }
-                override fun onPlaybackStateChanged(state: Int) {
-                    if (state == androidx.media3.common.Player.STATE_IDLE ||
-                        state == androidx.media3.common.Player.STATE_ENDED
-                    ) {
-                        isFirstFrameRendered = false
-                    }
-                }
-            }
-            exoPlayer.addListener(frameListener)
-            onDispose { exoPlayer.removeListener(frameListener) }
-        }
-
-            var isFirstFrameRendered by remember(exoPlayer) { mutableStateOf(false) }
+        var isFirstFrameRendered by remember(exoPlayer) { mutableStateOf(false) }
 
         DisposableEffect(exoPlayer) {
             val frameListener = object : androidx.media3.common.Player.Listener {
@@ -488,18 +469,6 @@ fun FullScreenMediaPlayer(
                 CircularProgressIndicator(color = Color(0xFF00D2FF))
             }
         }
-
-        if (!isFirstFrameRendered) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = Color(0xFF00D2FF))
-            }
-        }
-
 
         if (showControls) {
             Row(
